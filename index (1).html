@@ -1,0 +1,1005 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7A8C8">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>El buen sabor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap">
+<style>
+/* Layout: una columna para el celular. Arriba la insignia y el nombre del negocio, luego las cuatro secciones (Productos, Producción, Ingredientes, Balance) y debajo el contenido de la sección elegida. Todo en rosas, esquinas redondas y fondo con lunares. */
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --field: #FFF5F9;
+  --ink: #7A3F5B;
+  --muted: #94607A;
+  --line: #F9D3E3;
+  --brand: #E26A9B;
+  --accent: #C94F82;
+  --accent-soft: #FFEAF3;
+  --good: #2E8B63;
+  --bad: #C2335B;
+  --bad-soft: #FFE3EA;
+  --btn: #F7A8C8;
+  --btn-ink: #6B2145;
+  --press: rgba(240, 140, 180, .55);
+  --shadow: 0 8px 22px -8px rgba(240, 140, 180, .55);
+  --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-head: 'Fredoka', 'Nunito', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.45;
+  padding-block: 20px calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-head); font-weight: 600; margin: 0; text-wrap: balance; }
+h1 { font-size: 2rem; line-height: 1.05; color: var(--brand); }
+h2 { font-size: 1.25rem; color: var(--brand); }
+p { margin: 0; }
+.sub { color: var(--muted); font-size: .95rem; margin-top: 4px; }
+.num { font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--btn); outline-offset: 2px; }
+
+.hero { display: flex; align-items: center; gap: 14px; }
+.logo { width: 64px; height: 64px; flex: none; }
+.gear { flex: none; align-self: flex-start; width: 48px; height: 48px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); font-size: 1.4rem; cursor: pointer; }
+.gear[aria-current="page"] { background: var(--btn); border-color: var(--btn); }
+
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--surface); border-top: 2px solid var(--line); }
+.tab { min-height: 48px; padding: 0 2px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; font-size: .74rem; letter-spacing: -.01em; cursor: pointer; white-space: nowrap; }
+.tab[aria-current="page"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+
+#view { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.sec { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.list { display: flex; flex-direction: column; gap: 14px; }
+
+.banner { background: var(--accent-soft); border: 2px dashed var(--btn); border-radius: 18px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.banner p { flex: 1 1 220px; font-size: .95rem; }
+
+.balance { background: var(--surface); border: 2px solid var(--line); border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow); }
+.profit { font-family: var(--font-head); font-weight: 600; font-size: 2.4rem; line-height: 1.1; }
+.profit.pos { color: var(--good); }
+.profit.neg { color: var(--bad); }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.stats div { border-top: 2px dotted var(--line); padding-top: 10px; min-width: 0; }
+.stats dt { color: var(--muted); font-size: .82rem; }
+.stats dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+
+.card { background: var(--surface); border: 2px solid var(--line); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; box-shadow: var(--shadow); }
+.card-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.card-top h3 { color: var(--accent); font-size: 1.2rem; overflow-wrap: anywhere; min-width: 0; }
+.tag { display: inline-block; background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 700; padding: 2px 10px; border-radius: 99px; margin-top: 6px; }
+.stock { text-align: center; flex: none; background: var(--accent-soft); border-radius: 18px; padding: 8px 14px; min-width: 76px; }
+.stock b { font-family: var(--font-head); font-size: 2rem; line-height: 1; display: block; color: var(--accent); }
+.stock span { color: var(--muted); font-size: .78rem; font-weight: 600; }
+.stock.low b { color: var(--bad); }
+.meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; font-size: .92rem; color: var(--muted); margin: 0; }
+.meta dd { margin: 0; color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
+.meta div { min-width: 0; }
+.suggest { background: var(--accent-soft); border-radius: 18px; padding: 10px 14px; font-size: .92rem; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.suggest span { flex: 1 1 200px; }
+.suggest b { font-variant-numeric: tabular-nums; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.stepper { display: inline-flex; align-items: center; border: 2px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--field); }
+.stepper button { width: 44px; height: 44px; border: 0; background: transparent; font-size: 1.4rem; font-weight: 700; cursor: pointer; }
+.stepper output { min-width: 40px; text-align: center; font-weight: 700; }
+.btn { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 2px solid var(--btn); background: var(--btn); color: var(--btn-ink); font-weight: 700; cursor: pointer; box-shadow: 0 3px 0 var(--press); }
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--press); }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); box-shadow: none; }
+.btn.danger { color: var(--bad); border-color: var(--bad); background: transparent; box-shadow: none; }
+.btn.danger.armed { background: var(--bad-soft); }
+.btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.small { min-height: 38px; padding: 0 14px; font-size: .9rem; }
+.edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.empty { border: 2px dashed var(--line); background: var(--surface); border-radius: 24px; padding: 24px 18px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+
+details.fold { background: var(--surface); border: 2px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
+details.fold > summary { cursor: pointer; padding: 16px 18px; font-family: var(--font-head); font-weight: 600; font-size: 1.15rem; color: var(--brand); }
+form { padding: 0 18px 20px; display: grid; gap: 14px; }
+.card form { padding: 0; }
+label { display: grid; gap: 6px; font-size: .9rem; color: var(--muted); font-weight: 700; }
+input, select { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--field); color: var(--ink); font-weight: 600; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.hint { font-size: .9rem; color: var(--muted); background: var(--accent-soft); border-radius: 16px; padding: 10px 14px; }
+.hint b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.fieldset-title { font-size: .9rem; color: var(--muted); font-weight: 700; }
+.lines { display: grid; gap: 12px; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.line select { grid-column: 1 / -1; }
+.lineq { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.unit { color: var(--muted); font-size: .9rem; white-space: nowrap; font-weight: 600; }
+
+details.prod { border-top: 2px dotted var(--line); }
+details.prod > summary { cursor: pointer; padding: 12px 14px; display: flex; justify-content: space-between; gap: 10px; }
+details.prod > summary b { font-weight: 700; overflow-wrap: anywhere; }
+.prod-body { padding: 0 14px 14px; display: grid; gap: 10px; font-size: .92rem; }
+.prod-body ul { margin: 0; padding-left: 18px; color: var(--muted); }
+.group { background: var(--surface); border: 2px solid var(--line); border-radius: 24px; overflow: hidden; }
+.group-title { padding: 10px 14px; font-weight: 700; font-size: .9rem; color: var(--accent); background: var(--accent-soft); text-transform: capitalize; }
+
+.rows { display: flex; flex-direction: column; background: var(--surface); border: 2px solid var(--line); border-radius: 24px; overflow: hidden; }
+.rowitem { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-top: 2px dotted var(--line); }
+.rowitem:first-child { border-top: 0; }
+.rowitem > div { min-width: 0; }
+.what { font-weight: 700; overflow-wrap: anywhere; }
+.when { color: var(--muted); font-size: .85rem; }
+.pos { color: var(--good); }
+.neg { color: var(--bad); }
+
+.fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 18; width: 62px; height: 62px; border-radius: 999px; border: 3px solid #FFFFFF; background: var(--accent-soft); box-shadow: 0 6px 18px -4px rgba(226, 106, 155, .7); cursor: pointer; padding: 6px; display: grid; place-items: center; }
+.fab svg { width: 100%; height: 100%; }
+.fab[aria-current="page"] { background: var(--btn); }
+@media (prefers-reduced-motion: no-preference) { .fab { animation: flota 3s ease-in-out infinite; } @keyframes flota { 50% { transform: translateY(-4px); } } }
+body { padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
+#notice { position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); padding: 0 calc(90px + env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); z-index: 20; pointer-events: none; }
+#notice p { max-width: 640px; margin: 0 auto; background: var(--btn); color: var(--btn-ink); border-radius: 999px; padding: 12px 18px; font-weight: 700; box-shadow: var(--shadow); text-align: center; }
+@media (prefers-reduced-motion: no-preference) { #notice p { animation: up .18s ease-out; } @keyframes up { from { transform: translateY(8px); opacity: 0; } } }
+</style>
+
+<main>
+  <header class="hero">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="30" fill="#FFF0F6" stroke="#F9D3E3" stroke-width="2"/>
+      <path d="M15 36h34l-4.5 20.5a3 3 0 0 1-2.9 2.3H22.4a3 3 0 0 1-2.9-2.3z" fill="#F8B4CF"/>
+      <path d="M21 38l1.2 18M43 38l-1.2 18" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M11 37c0-5.8 4.7-10 10.5-10h21c5.8 0 10.5 4.2 10.5 10z" fill="#FFD9E8" stroke="#F4A5C6" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M17 28c0-4.7 3.8-8 8.4-8h13.2c4.6 0 8.4 3.3 8.4 8z" fill="#FFE6F0" stroke="#F4A5C6" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M24.5 21c0-4.2 3.2-7.2 7.5-7.2s7.5 3 7.5 7.2z" fill="#FFF3F8" stroke="#F4A5C6" stroke-width="1.4" stroke-linejoin="round"/>
+      <circle cx="32" cy="10.5" r="4.2" fill="#F26B9A"/>
+      <circle cx="30.6" cy="9.2" r="1.1" fill="#FFFFFF" fill-opacity=".8"/>
+      <path d="M32 6.5c0-2 1.4-3.6 3.4-4" stroke="#7DBF94" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <circle cx="27" cy="45" r="1.9" fill="#6B2145"/>
+      <circle cx="37" cy="45" r="1.9" fill="#6B2145"/>
+      <path d="M29.5 49.2q2.5 2.4 5 0" stroke="#6B2145" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <ellipse cx="23.6" cy="49" rx="2.6" ry="1.7" fill="#FF8FB8" fill-opacity=".75"/>
+      <ellipse cx="40.4" cy="49" rx="2.6" ry="1.7" fill="#FF8FB8" fill-opacity=".75"/>
+      <path transform="translate(-4 2)" d="M54 8l1.5 3.3L59 12.8l-3.5 1.5L54 17.6l-1.5-3.3L49 12.8l3.5-1.5z" fill="#F4A5C6"/>
+    </svg>
+    <div style="flex:1;min-width:0">
+      <h1>El buen sabor</h1>
+      <p class="sub">Mi cuaderno de ingredientes, producción y ventas</p>
+    </div>
+    <button class="gear" id="gear" type="button" aria-label="Copia de seguridad" title="Copia de seguridad">⚙️</button>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
+  <div id="view"></div>
+</main>
+<button class="fab" id="fab" type="button" aria-label="Mis recetas" title="Mis recetas">
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M15 36h34l-4.5 20.5a3 3 0 0 1-2.9 2.3H22.4a3 3 0 0 1-2.9-2.3z" fill="#F8B4CF"/>
+    <path d="M11 37c0-5.8 4.7-10 10.5-10h21c5.8 0 10.5 4.2 10.5 10z" fill="#FFD9E8" stroke="#F4A5C6" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M17 28c0-4.7 3.8-8 8.4-8h13.2c4.6 0 8.4 3.3 8.4 8z" fill="#FFE6F0" stroke="#F4A5C6" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M24.5 21c0-4.2 3.2-7.2 7.5-7.2s7.5 3 7.5 7.2z" fill="#FFF3F8" stroke="#F4A5C6" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="32" cy="10.5" r="4.4" fill="#F26B9A"/>
+    <circle cx="27" cy="45" r="2" fill="#6B2145"/><circle cx="37" cy="45" r="2" fill="#6B2145"/>
+    <path d="M29.5 49.2q2.5 2.4 5 0" stroke="#6B2145" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+  </svg>
+</button>
+<div id="notice" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const nf = new Intl.NumberFormat('es-PY', { maximumFractionDigits: 2 });
+const gs = (n) => new Intl.NumberFormat('es-PY').format(Math.round(n)) + ' Gs.';
+const gs2 = (n) => nf.format(n) + ' Gs.';
+const roundPrice = (n) => Math.round(n / 500) * 500;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const LS = 'control-panetones';
+const UNITS = [['kg', 'kg'], ['g', 'g'], ['l', 'litros'], ['ml', 'ml'], ['unid', 'unidades']];
+const TABS = [['ingredientes', 'Ingredientes'], ['produccion', 'Producción'], ['productos', 'Productos'], ['balance', 'Balance']];
+const VIEWS = TABS.map((t) => t[0]).concat(['copia', 'recetas']);
+
+function num(v) {
+  let s = String(v == null ? '' : v).trim();
+  if (!s) return 0;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+const pad = (n) => String(n).padStart(2, '0');
+const dayKey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseDay = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const longDay = (k) => new Intl.DateTimeFormat('es-PY', { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDay(k));
+
+let state = { ingredients: [], products: [], productions: [], sales: [], waste: [] };
+let docRef = null;
+let loaded = false;
+let editingId = null;
+let armedId = null;
+let wasteId = null;
+let queue = Promise.resolve();
+const qtys = {};
+const openMap = {};
+let sumEl = null;
+const newDraft = () => ({ date: dayKey(new Date()), pid: '', units: '', extra: '', lines: [{ iid: '', qty: '' }] });
+let draft = newDraft();
+let tab = 'productos';
+try { const h = location.hash.slice(1); if (VIEWS.includes(h)) tab = h; } catch (e) { /* sin hash */ }
+
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v === true) n.setAttribute(k, '');
+    else if (v !== false && v != null) n.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) {
+    if (c == null || c === false) continue;
+    n.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return n;
+}
+const b = (t) => el('b', { class: 'num' }, t);
+
+let noticeTimer;
+function notice(msg) {
+  const box = $('notice');
+  box.replaceChildren(el('p', null, msg));
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => box.replaceChildren(), 4000);
+}
+
+/* Cálculos */
+const ingById = (id) => state.ingredients.find((i) => i.id === id);
+const unitCost = (i) => (i.qty > 0 ? i.price / i.qty : 0);
+const prodUnits = (pid) => state.productions.filter((x) => x.pid === pid).reduce((a, x) => a + x.units, 0);
+const prodCost = (pid) => state.productions.filter((x) => x.pid === pid).reduce((a, x) => a + x.cost, 0);
+const soldOf = (pid) => state.sales.filter((s) => s.pid === pid).reduce((a, s) => a + s.qty, 0);
+const wasteOf = (pid) => state.waste.filter((w) => w.pid === pid).reduce((a, w) => a + w.qty, 0);
+const availOf = (pid) => prodUnits(pid) - soldOf(pid) - wasteOf(pid);
+// El costo promedio solo usa las producciones con costo conocido (el stock inicial puede venir sin costo).
+const avgCost = (pid) => {
+  const xs = state.productions.filter((x) => x.pid === pid && x.cost > 0);
+  const u = xs.reduce((a, x) => a + x.units, 0);
+  return u > 0 ? xs.reduce((a, x) => a + x.cost, 0) / u : null;
+};
+
+function persist() {
+  render();
+  if (docRef) {
+    queue = queue
+      .then(() => docRef.set(JSON.parse(JSON.stringify(state))))
+      .catch((e) => {
+        if (e && e.code === 'invalid_argument') notice('Solo quien tiene permiso de edición puede guardar cambios.');
+        else notice('No se pudo guardar. Revisa la conexión e intenta de nuevo.');
+      });
+  } else {
+    try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) { /* sin almacenamiento */ }
+  }
+}
+
+/* Piezas de interfaz */
+function empty(text, action) {
+  return el('div', { class: 'empty' }, el('span', null, text), action || null);
+}
+function section(title, ...kids) { return el('section', { class: 'sec' }, el('h2', null, title), ...kids); }
+function fold(key, title, defaultOpen, ...kids) {
+  const open = key in openMap ? openMap[key] : defaultOpen;
+  const d = el('details', { class: 'fold', open: open }, el('summary', null, title), ...kids);
+  d.addEventListener('toggle', () => { openMap[key] = d.open; });
+  return d;
+}
+function hasExamples() {
+  return [state.ingredients, state.products, state.productions, state.sales].some((l) => l.some((x) => x.ejemplo));
+}
+function banner() {
+  if (!hasExamples()) return null;
+  return el('div', { class: 'banner' },
+    el('p', null, 'Los datos marcados como ejemplo sirven para ver cómo funciona. Bórralos y carga los tuyos.'),
+    el('button', { class: 'btn small', type: 'button', onclick: () => {
+      const pids = new Set(state.products.filter((p) => p.ejemplo).map((p) => p.id));
+      state.ingredients = state.ingredients.filter((i) => !i.ejemplo);
+      state.products = state.products.filter((p) => !p.ejemplo);
+      state.productions = state.productions.filter((x) => !pids.has(x.pid));
+      state.sales = state.sales.filter((s) => !pids.has(s.pid));
+      state.waste = state.waste.filter((w) => !pids.has(w.pid));
+      draft = newDraft();
+      persist();
+      notice('Ejemplos borrados.');
+    } }, 'Borrar ejemplos'));
+}
+function go(t) {
+  tab = t;
+  try { location.hash = t; } catch (e) { /* sin hash */ }
+  render();
+  window.scrollTo(0, 0);
+}
+const goBtn = (t, label) => el('button', { class: 'btn small', type: 'button', onclick: () => go(t) }, label);
+function confirmDelete(id, label, action) {
+  return el('button', { class: 'btn danger small' + (armedId === id ? ' armed' : ''), type: 'button', onclick: () => {
+    if (armedId !== id) { armedId = id; render(); return; }
+    armedId = null;
+    action();
+  } }, armedId === id ? '¿Seguro? Toca otra vez' : label);
+}
+
+function render() {
+  $('tabs').replaceChildren(...TABS.map(([k, label]) =>
+    el('button', { class: 'tab', type: 'button', 'aria-current': tab === k ? 'page' : null, onclick: () => go(k) }, label)));
+  $('gear').setAttribute('aria-current', tab === 'copia' ? 'page' : 'false');
+  $('fab').setAttribute('aria-current', tab === 'recetas' ? 'page' : 'false');
+  const v = $('view');
+  if (!loaded) { v.replaceChildren(empty('Cargando…')); return; }
+  sumEl = null;
+  const views = { productos: viewProductos, produccion: viewProduccion, ingredientes: viewIngredientes, balance: viewBalance, copia: viewCopia, recetas: viewRecetas };
+  v.replaceChildren(...(views[tab] || viewProductos)().filter(Boolean));
+}
+
+/* ---------- Panetones: stock, precio sugerido y ventas ---------- */
+function viewProductos() {
+  const list = el('div', { class: 'list' });
+  // Un producto entra al inventario recién cuando tiene al menos una producción (o stock inicial).
+  const inv = state.products.filter((p) => state.productions.some((x) => x.pid === p.id));
+  if (!inv.length) list.append(empty('Todavía no hay productos en el inventario. Aparecen aquí cuando registras su producción.', goBtn('produccion', 'Ir a Producción')));
+  else inv.forEach((p) => list.append(productCard(p)));
+  const guide = el('div', { class: 'suggest' }, el('span', null, 'Aquí registras las ventas: toca ', b('Vendí'), ' en cada producto. Lo vendido y la ganancia los ves en ', b('Balance'), '. Si algo salió mal o fue prueba o muestra, toca ', b('Descartar'), '.'), goBtn('balance', 'Ver Balance'));
+  return [banner(), guide, section('Mis productos', list)];
+}
+
+function addProductForm() {
+  const name = el('input', { id: 'np-name', type: 'text', placeholder: 'Ej.: Panetón, torta de chocolate, alfajores', maxlength: '60' });
+  return el('form', { onsubmit: (e) => {
+    e.preventDefault();
+    const n = name.value.trim();
+    if (!n) { notice('Escribe el nombre del producto.'); return; }
+    if (state.products.some((p) => p.name.toLowerCase() === n.toLowerCase())) { notice('Ya tienes un producto con ese nombre.'); return; }
+    const p = { id: uid(), name: n, markup: 40, price: 0 };
+    state.products.push(p);
+    draft.pid = p.id;
+    openMap.addp = false;
+    persist();
+    notice('Agregado: ' + n + '. Ahora registra su producción.');
+  } },
+    el('label', { for: 'np-name' }, 'Nombre', name),
+    el('p', { class: 'hint' }, 'Solo el nombre. El costo y el precio sugerido se calculan cuando registres la producción, y ahí el producto pasa a Productos.'),
+    el('button', { class: 'btn', type: 'submit' }, 'Guardar producto'));
+}
+
+/* Productos agregados que todavía no tienen producción: se pueden borrar desde Producción. */
+function pendingProducts() {
+  const ps = state.products.filter((p) => !state.productions.some((x) => x.pid === p.id));
+  if (!ps.length) return null;
+  return el('div', { class: 'rows' }, ...ps.map((p) => el('div', { class: 'rowitem' },
+    el('div', null, el('div', { class: 'what' }, p.name), el('div', { class: 'when' }, 'Sin producción todavía')),
+    confirmDelete('p' + p.id, 'Eliminar', () => {
+      state.products = state.products.filter((x) => x.id !== p.id);
+      persist(); notice('Producto eliminado.');
+    }))));
+}
+
+function productCard(p) {
+  const made = prodUnits(p.id), sold = soldOf(p.id), lost = wasteOf(p.id), avail = made - sold - lost;
+  const cost = avgCost(p.id);
+  const markup = p.markup || 40;
+  const sug = cost != null ? roundPrice(cost * (1 + markup / 100)) : 0;
+  const hasPrice = p.price > 0;
+  const unit = cost != null && hasPrice ? p.price - cost : null;
+  const q = qtys[p.id] || 1;
+  const setQ = (v) => { qtys[p.id] = Math.max(1, v); render(); };
+
+  const card = el('article', { class: 'card' },
+    el('div', { class: 'card-top' },
+      el('div', { style: 'min-width:0' }, el('h3', null, p.name), p.ejemplo ? el('span', { class: 'tag' }, 'Ejemplo') : null),
+      el('div', { class: 'stock' + (made > 0 && avail <= 3 ? ' low' : '') }, el('b', { class: 'num' }, String(avail)), el('span', null, avail === 1 ? 'disponible' : 'disponibles'))),
+    el('dl', { class: 'meta' },
+      el('div', null, el('dt', null, 'Costo por unidad'), el('dd', { class: 'num' }, cost != null ? gs(cost) : 'Sin costo todavía')),
+      el('div', null, el('dt', null, 'Precio de venta'), el('dd', { class: 'num' }, hasPrice ? gs(p.price) : 'Sin precio')),
+      el('div', null, el('dt', null, 'Ganancia por unidad'), el('dd', { class: 'num' }, unit != null ? gs(unit) + ' (' + Math.round((unit / cost) * 100) + '%)' : '—')),
+      el('div', null, el('dt', null, 'Hechos / vendidos / descartados'), el('dd', { class: 'num' }, made + ' / ' + sold + ' / ' + lost))));
+
+  if (cost != null) {
+    card.append(el('div', { class: 'suggest' },
+      el('span', null, 'Con ' + markup + '% de ganancia sobre el costo, el precio sugerido es ', b(gs(sug))),
+      p.price !== sug ? el('button', { class: 'btn small', type: 'button', onclick: () => { p.price = sug; persist(); notice('Precio de venta: ' + gs(sug)); } }, 'Usar este precio') : el('span', { class: 'when' }, 'Es tu precio actual.')));
+  } else {
+    card.append(el('p', { class: 'hint' }, 'Registra una producción de este producto y la app calcula el costo y te sugiere el precio.'));
+  }
+
+  card.append(el('div', { class: 'row' },
+    el('div', { class: 'stepper', role: 'group', 'aria-label': 'Cantidad' },
+      el('button', { type: 'button', 'aria-label': 'Menos', onclick: () => setQ(q - 1) }, '−'),
+      el('output', { class: 'num' }, String(q)),
+      el('button', { type: 'button', 'aria-label': 'Más', onclick: () => setQ(q + 1) }, '+')),
+    el('button', { class: 'btn', type: 'button', disabled: avail < 1 || !hasPrice, onclick: () => sell(p, q) }, 'Vendí'),
+    el('button', { class: 'btn ghost', type: 'button', disabled: avail < 1, onclick: () => { wasteId = wasteId === p.id ? null : p.id; render(); } }, 'Descartar')));
+  if (!hasPrice && avail > 0) card.append(el('p', { class: 'when' }, 'Falta el precio de venta para registrar ventas.'));
+  if (wasteId === p.id) card.append(wastePanel(p, q));
+
+  if (editingId === p.id) card.append(priceEditor(p, cost));
+  else card.append(el('div', { class: 'row' },
+    el('button', { class: 'btn ghost small', type: 'button', onclick: () => { editingId = p.id; armedId = null; render(); } }, 'Ajustar precio'),
+    confirmDelete('p' + p.id, 'Eliminar', () => {
+      state.products = state.products.filter((x) => x.id !== p.id);
+      state.productions = state.productions.filter((x) => x.pid !== p.id);
+      state.sales = state.sales.filter((s) => s.pid !== p.id);
+      state.waste = state.waste.filter((w) => w.pid !== p.id);
+      persist(); notice('Producto eliminado, con sus producciones y ventas.');
+    })));
+  return card;
+}
+
+function priceEditor(p, cost) {
+  const pct = el('input', { type: 'text', inputmode: 'decimal', id: 'pe-pct', value: String(p.markup || 40), disabled: cost == null });
+  const pr = el('input', { type: 'text', inputmode: 'numeric', id: 'pe-price', value: p.price > 0 ? String(p.price) : '' });
+  const hint = el('p', { class: 'hint' });
+  const show = () => {
+    const v = num(pr.value);
+    if (cost != null && v > 0) hint.replaceChildren('Ganancia por unidad: ', b(gs(v - cost)));
+    else hint.textContent = cost == null ? 'Escribe el precio de venta. Cuando registres una producción, la app calculará el precio sugerido.' : 'Escribe el precio de venta.';
+  };
+  pct.addEventListener('input', () => { if (cost != null) pr.value = String(roundPrice(cost * (1 + num(pct.value) / 100))); show(); });
+  pr.addEventListener('input', () => { if (cost != null && num(pr.value) > 0) pct.value = String(Math.round((num(pr.value) / cost - 1) * 1000) / 10); show(); });
+  show();
+  return el('div', { class: 'list' },
+    el('div', { class: 'edit' },
+      el('label', { for: 'pe-pct' }, 'Ganancia sobre el costo (%)', pct),
+      el('label', { for: 'pe-price' }, 'Precio de venta (Gs.)', pr)),
+    hint,
+    el('div', { class: 'row' },
+      el('button', { class: 'btn small', type: 'button', onclick: () => {
+        const price = num(pr.value);
+        if (price <= 0) { notice('Escribe un precio mayor a cero.'); return; }
+        if (cost != null && num(pct.value) > 0) p.markup = num(pct.value);
+        p.price = price; editingId = null; persist(); notice('Precio guardado.');
+      } }, 'Guardar'),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { editingId = null; render(); } }, 'Cancelar')));
+}
+
+function sell(p, q) {
+  const avail = availOf(p.id);
+  if (q > avail) { notice('Solo quedan ' + avail + ' de ' + p.name + '.'); return; }
+  state.sales.push({ id: uid(), pid: p.id, name: p.name, qty: q, price: p.price, cost: avgCost(p.id) || 0, t: Date.now() });
+  qtys[p.id] = 1;
+  persist();
+  notice('Venta registrada: ' + q + ' × ' + p.name + ' por ' + gs(q * p.price));
+}
+
+function wastePanel(p, q) {
+  const reasons = ['Salió mal', 'Prueba', 'Muestra'];
+  return el('div', { class: 'suggest' },
+    el('span', null, 'Descartar ', b(String(q)), q === 1 ? ' unidad. ¿Por qué?' : ' unidades. ¿Por qué?'),
+    el('div', { class: 'row' },
+      ...reasons.map((r) => el('button', { class: 'btn small', type: 'button', onclick: () => discard(p, q, r) }, r)),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { wasteId = null; render(); } }, 'Cancelar')));
+}
+
+function discard(p, q, reason) {
+  const avail = availOf(p.id);
+  if (q > avail) { notice('Solo quedan ' + avail + ' de ' + p.name + '.'); return; }
+  state.waste.push({ id: uid(), pid: p.id, name: p.name, qty: q, reason, cost: avgCost(p.id) || 0, t: Date.now() });
+  qtys[p.id] = 1; wasteId = null;
+  persist();
+  notice('Descartado: ' + q + ' × ' + p.name + ' (' + reason + '). Stock: ' + availOf(p.id));
+}
+
+/* ---------- Producción por día ---------- */
+function draftCost() {
+  let t = 0;
+  for (const l of draft.lines) { const i = ingById(l.iid); if (i) t += num(l.qty) * unitCost(i); }
+  return t + num(draft.extra);
+}
+function updateSummary() {
+  if (!sumEl) return;
+  const units = Math.floor(num(draft.units)), c = draftCost();
+  if (!(units > 0) || c <= 0) { sumEl.textContent = 'Elige los ingredientes y escribe cuántas unidades salieron para ver el costo por unidad.'; return; }
+  const per = c / units, p = state.products.find((x) => x.id === draft.pid);
+  const kids = ['Costo total: ', b(gs(c)), ' Costo por unidad: ', b(gs(per))];
+  if (p) { const m = p.markup || 40; kids.push(' Con ' + m + '% de ganancia, el precio sugerido con esta producción es ', b(gs(roundPrice(per * (1 + m / 100))))); }
+  sumEl.replaceChildren(...kids);
+}
+
+function viewProduccion() {
+  const out = [banner(), recipeOfferBox()];
+  out.push(fold('stock0', 'Ya tengo productos hechos', false, initialStockForm()));
+  out.push(fold('addp', 'Agregar producto', !state.products.length, addProductForm(), el('div', { style: 'padding:0 18px 18px' }, pendingProducts())));
+  if (!state.products.length || !state.ingredients.length) {
+    const falta = [];
+    if (!state.ingredients.length) falta.push(empty('Primero carga tus ingredientes con su precio.', goBtn('ingredientes', 'Ir a Ingredientes')));
+    if (!state.products.length) falta.push(empty('Agrega arriba el producto que vas a hacer (solo el nombre).'));
+    out.push(section('Registrar producción', ...falta));
+  } else out.push(section('Registrar producción', productionForm()));
+  out.push(section('Producciones por día', productionHistory()));
+  return out;
+}
+
+/* Stock inicial: productos que ya estaban hechos antes de usar la app. Se guarda como una producción especial (kind: 'inicial'). */
+function initialStockForm() {
+  const NEW = '__nuevo';
+  const sel = el('select', { id: 's-prod' }, el('option', { value: '' }, 'Elige el producto'),
+    state.products.map((p) => el('option', { value: p.id }, p.name)), el('option', { value: NEW }, '+ Producto nuevo…'));
+  const nameLbl = el('label', { for: 's-name', hidden: true }, 'Nombre del producto nuevo', el('input', { id: 's-name', type: 'text', maxlength: '60', placeholder: 'Ej.: Panetón' }));
+  sel.addEventListener('change', () => { nameLbl.hidden = sel.value !== NEW; });
+  const units = el('input', { id: 's-units', type: 'text', inputmode: 'numeric', placeholder: 'Ej.: 5' });
+  const cost = el('input', { id: 's-cost', type: 'text', inputmode: 'numeric', placeholder: 'Si no sabes, déjalo vacío' });
+  return el('form', { onsubmit: (e) => {
+    e.preventDefault();
+    let p = state.products.find((x) => x.id === sel.value);
+    if (sel.value === NEW) {
+      const n = $('s-name').value.trim();
+      if (!n) { notice('Escribe el nombre del producto nuevo.'); return; }
+      p = state.products.find((x) => x.name.toLowerCase() === n.toLowerCase());
+      if (!p) { p = { id: uid(), name: n, markup: 40, price: 0 }; state.products.push(p); }
+    }
+    if (!p) { notice('Elige el producto.'); return; }
+    const n = Math.floor(num(units.value));
+    if (!(n > 0)) { notice('Escribe cuántas unidades ya tienes.'); return; }
+    const c = num(cost.value);
+    state.productions.push({ id: uid(), kind: 'inicial', date: dayKey(new Date()), pid: p.id, name: p.name, units: n, extra: 0, lines: [], cost: c > 0 ? c * n : 0, t: Date.now() });
+    openMap.stock0 = false;
+    persist();
+    notice('Stock agregado: ' + n + ' × ' + p.name + '. Disponibles: ' + availOf(p.id));
+  } },
+    el('p', { class: 'hint' }, 'Para lo que ya tenías hecho antes de usar la app. Se suma a los disponibles sin contar como gasto nuevo.'),
+    el('label', { for: 's-prod' }, 'Producto', sel), nameLbl,
+    el('div', { class: 'two' },
+      el('label', { for: 's-units' }, 'Cuántos tienes', units),
+      el('label', { for: 's-cost' }, 'Costo por unidad aprox. (Gs.)', cost)),
+    el('button', { class: 'btn', type: 'submit' }, 'Agregar al inventario'));
+}
+
+function productionForm() {
+  if (!state.products.some((p) => p.id === draft.pid)) draft.pid = '';
+  draft.lines.forEach((l) => { if (l.iid && !ingById(l.iid)) l.iid = ''; });
+  const date = el('input', { type: 'date', id: 'd-date', value: draft.date });
+  date.addEventListener('input', () => { draft.date = date.value; });
+  const sel = el('select', { id: 'd-prod' }, el('option', { value: '' }, 'Elige el producto'), state.products.map((p) => el('option', { value: p.id }, p.name + (recipeOf(p.id) ? ' 🧁' : ''))));
+  sel.value = draft.pid;
+  sel.addEventListener('change', () => { draft.pid = sel.value; loadRecipe(); render(); });
+  const rec = draft.fromRecipe ? recipeOf(draft.pid) : null;
+  const units = el('input', { type: 'text', inputmode: 'numeric', id: 'd-units', placeholder: 'Ej.: 8', value: draft.units });
+  units.addEventListener('input', () => { draft.units = units.value; updateSummary(); });
+  const extra = el('input', { type: 'text', inputmode: 'numeric', id: 'd-extra', placeholder: 'Ej.: 15000', value: draft.extra });
+  extra.addEventListener('input', () => { draft.extra = extra.value; updateSummary(); });
+
+  const lines = el('div', { class: 'lines' });
+  draft.lines.forEach((l, idx) => {
+    if (rec) {
+      // Con receta: los ingredientes vienen fijos, solo se cambian las cantidades.
+      const i = ingById(l.iid);
+      if (!i) return;
+      const q = el('input', { type: 'text', inputmode: 'decimal', value: l.qty, 'aria-label': 'Cantidad de ' + i.name });
+      q.addEventListener('input', () => { l.qty = q.value; updateSummary(); });
+      lines.append(el('label', null, i.name, el('div', { class: 'lineq' }, q, el('span', { class: 'unit' }, i.unit))));
+      return;
+    }
+    const isel = el('select', { 'aria-label': 'Ingrediente' }, el('option', { value: '' }, 'Elige un ingrediente'),
+      state.ingredients.map((i) => el('option', { value: i.id }, i.name + ' (' + i.unit + ')')));
+    isel.value = l.iid;
+    const ing = ingById(l.iid);
+    const unitSpan = el('span', { class: 'unit' }, ing ? ing.unit : '');
+    const q = el('input', { type: 'text', inputmode: 'decimal', value: l.qty, placeholder: 'Cantidad usada', 'aria-label': 'Cantidad usada' });
+    isel.addEventListener('change', () => { l.iid = isel.value; const i2 = ingById(l.iid); unitSpan.textContent = i2 ? i2.unit : ''; updateSummary(); });
+    q.addEventListener('input', () => { l.qty = q.value; updateSummary(); });
+    lines.append(el('div', { class: 'line' }, isel,
+      el('div', { class: 'lineq' }, q, unitSpan),
+      el('button', { class: 'btn ghost small', type: 'button', 'aria-label': 'Quitar ingrediente', onclick: () => {
+        draft.lines.splice(idx, 1);
+        if (!draft.lines.length) draft.lines.push({ iid: '', qty: '' });
+        render();
+      } }, 'Quitar')));
+  });
+
+  sumEl = el('p', { class: 'hint' });
+  updateSummary();
+  return el('div', { class: 'card' }, el('form', { onsubmit: (e) => {
+    e.preventDefault();
+    const p = state.products.find((x) => x.id === draft.pid);
+    const n = Math.floor(num(draft.units));
+    if (!draft.date) { notice('Elige el día de la producción.'); return; }
+    if (!p) { notice('Elige qué producto hiciste.'); return; }
+    if (!(n > 0)) { notice('Escribe cuántas unidades salieron.'); return; }
+    const used = draft.lines.filter((l) => ingById(l.iid) && num(l.qty) > 0).map((l) => {
+      const i = ingById(l.iid);
+      return { iid: i.id, name: i.name, unit: i.unit, qty: num(l.qty), unitCost: unitCost(i) };
+    });
+    const c = used.reduce((a, l) => a + l.qty * l.unitCost, 0) + num(draft.extra);
+    if (c <= 0) { notice('Agrega al menos un ingrediente con su cantidad.'); return; }
+    state.productions.push({ id: uid(), date: draft.date, pid: p.id, name: p.name, units: n, extra: num(draft.extra), lines: used, cost: c, t: Date.now() });
+    // ¿Ofrecer guardar en la receta? Si no tenía receta, o si cambió alguna cantidad.
+    const newLines = used.map((l) => ({ iid: l.iid, qty: l.qty }));
+    const old = recipeOf(p.id);
+    const changed = !old || old.lines.length !== newLines.length || old.lines.some((l, k) => l.iid !== newLines[k].iid || l.qty !== newLines[k].qty);
+    recipeOffer = changed && newLines.length ? { pid: p.id, lines: newLines, isNew: !old } : null;
+    const keepDate = draft.date;
+    draft = newDraft(); draft.date = keepDate;
+    persist();
+    notice('Producción guardada: ' + n + ' × ' + p.name + ' (' + gs(c / n) + ' c/u). Stock de ' + p.name + ': ' + availOf(p.id));
+    window.scrollTo(0, 0);
+  } },
+    el('div', { class: 'two' },
+      el('label', { for: 'd-date' }, 'Día', date),
+      el('label', { for: 'd-units' }, 'Cantidad que salió', units)),
+    el('label', { for: 'd-prod' }, 'Producto', sel),
+    rec
+      ? el('div', { class: 'lines' }, el('span', { class: 'fieldset-title' }, '🧁 Ingredientes de tu receta (cambia las cantidades si hace falta)'), lines)
+      : el('div', { class: 'lines' }, el('span', { class: 'fieldset-title' }, 'Ingredientes usados'), lines,
+        el('button', { class: 'btn ghost small', type: 'button', onclick: () => { draft.lines.push({ iid: '', qty: '' }); render(); } }, 'Agregar otro ingrediente')),
+    el('label', { for: 'd-extra' }, 'Otros gastos de esta producción: gas, luz, etc. (Gs.)', extra),
+    sumEl,
+    el('button', { class: 'btn', type: 'submit' }, 'Guardar producción')));
+}
+
+function productionHistory() {
+  if (!state.productions.length) return empty('Cada producción que guardes aparece aquí, ordenada por día.');
+  const days = new Map();
+  state.productions.slice().sort((a, b2) => (a.date < b2.date ? 1 : a.date > b2.date ? -1 : b2.t - a.t)).forEach((x) => {
+    if (!days.has(x.date)) days.set(x.date, []);
+    days.get(x.date).push(x);
+  });
+  const out = el('div', { class: 'list' });
+  days.forEach((items, k) => {
+    const total = items.reduce((a, x) => a + x.units, 0);
+    out.append(el('div', { class: 'group' },
+      el('div', { class: 'group-title' }, longDay(k) + ' · ' + total + (total === 1 ? ' unidad' : ' unidades')),
+      ...items.map((x) => el('details', { class: 'prod' },
+        el('summary', null, el('b', null, x.units + ' × ' + x.name + (x.kind === 'inicial' ? ' (stock inicial)' : '')), el('span', { class: 'num when' }, x.cost > 0 ? gs(x.cost / x.units) + ' c/u' : 'sin costo')),
+        el('div', { class: 'prod-body' },
+          x.kind === 'inicial' ? el('p', null, 'Productos que ya tenías hechos antes de usar la app.') : null,
+          el('p', null, (x.kind === 'inicial' ? 'Costo aproximado: ' : 'Costo total de la producción: '), b(x.cost > 0 ? gs(x.cost) : 'sin costo')),
+          el('ul', null, x.lines.map((l) => el('li', null, nf.format(l.qty) + ' ' + l.unit + ' de ' + l.name + ' · ' + gs(l.qty * l.unitCost))),
+            x.extra > 0 ? el('li', null, 'Otros gastos · ' + gs(x.extra)) : null),
+          el('div', { class: 'row' }, confirmDelete('x' + x.id, 'Eliminar producción', () => {
+            if (availOf(x.pid) - x.units < 0) { notice('No se puede eliminar: ya vendiste panetones de esta producción.'); render(); return; }
+            state.productions = state.productions.filter((y) => y.id !== x.id);
+            persist(); notice('Producción eliminada.');
+          })))))));
+  });
+  return out;
+}
+
+/* ---------- Ingredientes ---------- */
+function viewIngredientes() {
+  const list = el('div', { class: 'list' });
+  if (!state.ingredients.length) list.append(empty('Todavía no cargaste ingredientes. Agrega el primero aquí abajo, con lo que pagas por el paquete.'));
+  else state.ingredients.forEach((i) => list.append(ingCard(i)));
+  return [banner(), section('Ingredientes', list), fold('addi', 'Agregar ingrediente', !state.ingredients.length, addIngredientForm())];
+}
+
+function ingCard(i) {
+  const card = el('article', { class: 'card' },
+    el('div', { class: 'card-top' }, el('div', { style: 'min-width:0' }, el('h3', null, i.name), i.ejemplo ? el('span', { class: 'tag' }, 'Ejemplo') : null)),
+    el('dl', { class: 'meta' },
+      el('div', null, el('dt', null, 'Paquete'), el('dd', { class: 'num' }, nf.format(i.qty) + ' ' + i.unit + ' a ' + gs(i.price))),
+      el('div', null, el('dt', null, 'Cada ' + i.unit), el('dd', { class: 'num' }, gs2(unitCost(i))))));
+  if (editingId === i.id) {
+    const q = el('input', { type: 'text', inputmode: 'decimal', id: 'ei-qty', value: String(i.qty) });
+    const pr = el('input', { type: 'text', inputmode: 'numeric', id: 'ei-price', value: String(i.price) });
+    card.append(
+      el('div', { class: 'edit' }, el('label', { for: 'ei-qty' }, 'Cantidad del paquete (' + i.unit + ')', q), el('label', { for: 'ei-price' }, 'Precio del paquete (Gs.)', pr)),
+      el('p', { class: 'hint' }, 'El nuevo precio vale para las próximas producciones. Las ya guardadas no cambian.'),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn small', type: 'button', onclick: () => {
+          if (num(q.value) <= 0 || num(pr.value) <= 0) { notice('Escribe una cantidad y un precio mayores a cero.'); return; }
+          i.qty = num(q.value); i.price = num(pr.value); editingId = null; persist(); notice('Ingrediente actualizado.');
+        } }, 'Guardar'),
+        el('button', { class: 'btn ghost small', type: 'button', onclick: () => { editingId = null; render(); } }, 'Cancelar')));
+  } else {
+    card.append(el('div', { class: 'row' },
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { editingId = i.id; armedId = null; render(); } }, 'Cambiar precio'),
+      confirmDelete('i' + i.id, 'Eliminar', () => {
+        state.ingredients = state.ingredients.filter((x) => x.id !== i.id);
+        persist(); notice('Ingrediente eliminado.');
+      })));
+  }
+  return card;
+}
+
+function addIngredientForm() {
+  const name = el('input', { id: 'ni-name', type: 'text', placeholder: 'Ej.: Harina', maxlength: '60' });
+  const qty = el('input', { id: 'ni-qty', type: 'text', inputmode: 'decimal', placeholder: 'Ej.: 1' });
+  const unit = el('select', { id: 'ni-unit' }, UNITS.map(([v, l]) => el('option', { value: v }, l)));
+  const price = el('input', { id: 'ni-price', type: 'text', inputmode: 'numeric', placeholder: 'Ej.: 8000' });
+  return el('form', { onsubmit: (e) => {
+    e.preventDefault();
+    const n = name.value.trim();
+    if (!n) { notice('Escribe el nombre del ingrediente.'); return; }
+    if (num(qty.value) <= 0) { notice('Escribe cuánto trae el paquete.'); return; }
+    if (num(price.value) <= 0) { notice('Escribe cuánto pagaste por el paquete.'); return; }
+    state.ingredients.push({ id: uid(), name: n, qty: num(qty.value), unit: unit.value, price: num(price.value) });
+    persist();
+    notice('Ingrediente guardado: ' + n);
+  } },
+    el('label', { for: 'ni-name' }, 'Nombre', name),
+    el('div', { class: 'two' }, el('label', { for: 'ni-qty' }, 'Cuánto trae el paquete', qty), el('label', { for: 'ni-unit' }, 'Medida', unit)),
+    el('label', { for: 'ni-price' }, 'Precio del paquete (Gs.)', price),
+    el('p', { class: 'hint' }, 'Ejemplo: 1 kg de harina a 8.000 Gs. Después, al registrar una producción, pones cuántos kg usaste.'),
+    el('button', { class: 'btn', type: 'submit' }, 'Guardar ingrediente'));
+}
+
+/* ---------- Balance de ventas ---------- */
+function viewBalance() {
+  let ingresos = 0, costoV = 0, unidadesV = 0;
+  for (const s of state.sales) { ingresos += s.qty * s.price; costoV += s.qty * s.cost; unidadesV += s.qty; }
+  const gastado = state.productions.filter((x) => x.kind !== 'inicial').reduce((a, x) => a + x.cost, 0);
+  const stockCosto = state.products.reduce((a, p) => a + Math.max(0, availOf(p.id)) * (avgCost(p.id) || 0), 0);
+  const descCosto = state.waste.reduce((a, w) => a + w.qty * w.cost, 0);
+  const descUnid = state.waste.reduce((a, w) => a + w.qty, 0);
+  const ganancia = ingresos - costoV - descCosto;
+  const caja = ingresos - gastado;
+
+  const summary = el('section', { class: 'balance', 'aria-label': 'Balance de ventas' },
+    el('div', null,
+      el('div', { class: 'sub' }, 'Ganancia final (ya descontado lo descartado)'),
+      el('div', { class: 'profit num ' + (ganancia > 0 ? 'pos' : ganancia < 0 ? 'neg' : '') }, gs(ganancia))),
+    el('dl', { class: 'stats' },
+      el('div', null, el('dt', null, 'Ingresos por ventas'), el('dd', { class: 'num' }, gs(ingresos))),
+      el('div', null, el('dt', null, 'Costo de lo vendido'), el('dd', { class: 'num' }, gs(costoV))),
+      el('div', null, el('dt', null, 'Costo de lo descartado'), el('dd', { class: 'num' }, gs(descCosto))),
+      el('div', null, el('dt', null, 'Gastado en producir'), el('dd', { class: 'num' }, gs(gastado))),
+      el('div', null, el('dt', null, 'Productos sin vender (a costo)'), el('dd', { class: 'num' }, gs(stockCosto))),
+      el('div', null, el('dt', null, 'Entró menos lo gastado'), el('dd', { class: 'num ' + (caja < 0 ? 'neg' : 'pos') }, gs(caja))),
+      el('div', null, el('dt', null, 'Unidades vendidas'), el('dd', { class: 'num' }, String(unidadesV))),
+      el('div', null, el('dt', null, 'Unidades descartadas'), el('dd', { class: 'num' }, String(descUnid)))));
+
+  const perProd = state.products.map((p) => {
+    const ss = state.sales.filter((s) => s.pid === p.id);
+    const q = ss.reduce((a, s) => a + s.qty, 0);
+    const ing = ss.reduce((a, s) => a + s.qty * s.price, 0);
+    const gan = ss.reduce((a, s) => a + s.qty * (s.price - s.cost), 0) - state.waste.filter((w) => w.pid === p.id).reduce((a, w) => a + w.qty * w.cost, 0);
+    return { p, q, ing, gan };
+  });
+  const byProduct = perProd.length
+    ? el('div', { class: 'rows' }, ...perProd.map((r) => el('div', { class: 'rowitem' },
+      el('div', null, el('div', { class: 'what' }, r.p.name), el('div', { class: 'when num' }, r.q + ' vendidos · ingresos ' + gs(r.ing))),
+      el('b', { class: 'num ' + (r.gan < 0 ? 'neg' : 'pos') }, gs(r.gan)))))
+    : empty('Aquí vas a ver cuánto ganas con cada producto.');
+
+  const days = new Map();
+  for (const s of state.sales) {
+    const k = dayKey(new Date(s.t));
+    const d = days.get(k) || { q: 0, ing: 0, gan: 0 };
+    d.q += s.qty; d.ing += s.qty * s.price; d.gan += s.qty * (s.price - s.cost);
+    days.set(k, d);
+  }
+  const dayRows = [...days.entries()].sort((a, b2) => (a[0] < b2[0] ? 1 : -1)).slice(0, 14);
+  const byDay = dayRows.length
+    ? el('div', { class: 'rows' }, ...dayRows.map(([k, d]) => el('div', { class: 'rowitem' },
+      el('div', null, el('div', { class: 'what', style: 'text-transform:capitalize' }, longDay(k)), el('div', { class: 'when num' }, d.q + ' vendidos · ingresos ' + gs(d.ing))),
+      el('b', { class: 'num ' + (d.gan < 0 ? 'neg' : 'pos') }, gs(d.gan)))))
+    : empty('Las ventas de cada día aparecen aquí.');
+
+  const fmtDate = new Intl.DateTimeFormat('es-PY', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const last = state.sales.slice().sort((a, b2) => b2.t - a.t).slice(0, 10);
+  const history = last.length
+    ? el('div', { class: 'rows' }, ...last.map((s) => el('div', { class: 'rowitem' },
+      el('div', null, el('div', { class: 'what' }, s.qty + ' × ' + s.name), el('div', { class: 'when num' }, fmtDate.format(new Date(s.t)) + ' · ' + gs(s.qty * s.price))),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => {
+        state.sales = state.sales.filter((x) => x.id !== s.id);
+        persist(); notice('Venta deshecha. El stock volvió.');
+      } }, 'Deshacer'))))
+    : empty('Cuando registres una venta aparece aquí, y puedes deshacerla si te equivocaste.');
+
+  const lastW = state.waste.slice().sort((a, b2) => b2.t - a.t).slice(0, 10);
+  const wasteView = lastW.length
+    ? el('div', { class: 'rows' }, ...lastW.map((w) => el('div', { class: 'rowitem' },
+      el('div', null, el('div', { class: 'what' }, w.qty + ' × ' + w.name + ' · ' + w.reason), el('div', { class: 'when num' }, fmtDate.format(new Date(w.t)) + ' · costo ' + gs(w.qty * w.cost))),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => {
+        state.waste = state.waste.filter((x) => x.id !== w.id);
+        persist(); notice('Descarte deshecho. El stock volvió.');
+      } }, 'Deshacer'))))
+    : empty('Lo que descartes (salió mal, prueba o muestra) aparece aquí y se descuenta de la ganancia.');
+
+  return [banner(), summary, section('Ganancia por producto', byProduct), section('Ventas por día', byDay), section('Últimas ventas', history), section('Descartados', wasteView)];
+}
+
+/* ---------- Mis recetas ---------- */
+// La receta se guarda dentro del producto: p.recipe = { lines: [{ iid, qty }], units }.
+let recipeOffer = null;
+let recipeEdit = null; // { pid, lines: [{ iid, qty }], units }
+function recipeOf(pid) {
+  const p = state.products.find((x) => x.id === pid);
+  if (!p || !p.recipe || !Array.isArray(p.recipe.lines)) return null;
+  const lines = p.recipe.lines.filter((l) => ingById(l.iid));
+  return lines.length ? { lines, units: p.recipe.units || 0 } : null;
+}
+const recipeCost = (r) => r.lines.reduce((a, l) => a + l.qty * unitCost(ingById(l.iid)), 0);
+function loadRecipe() {
+  const r = recipeOf(draft.pid);
+  const was = draft.fromRecipe;
+  draft.fromRecipe = !!r;
+  if (r) {
+    draft.lines = r.lines.map((l) => ({ iid: l.iid, qty: String(l.qty).replace('.', ',') }));
+    if (r.units) draft.units = String(r.units);
+  } else if (was) { draft.lines = [{ iid: '', qty: '' }]; draft.units = ''; }
+}
+function recipeOfferBox() {
+  if (!recipeOffer) return null;
+  const p = state.products.find((x) => x.id === recipeOffer.pid);
+  if (!p) { recipeOffer = null; return null; }
+  const msg = recipeOffer.isNew ? '¿Guardar estos ingredientes como la receta de ' : '¿Guardar las nuevas cantidades en tu receta de ';
+  return el('div', { class: 'suggest' },
+    el('span', null, '🧁 ', msg, b(p.name), '?'),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn small', type: 'button', onclick: () => {
+        p.recipe = { lines: recipeOffer.lines, units: (p.recipe && p.recipe.units) || 0 };
+        recipeOffer = null; persist(); notice('Receta guardada: ' + p.name);
+      } }, 'Sí, guardar'),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { recipeOffer = null; render(); } }, 'No')));
+}
+
+function viewRecetas() {
+  const out = [el('p', { class: 'hint' }, '🧁 Aquí se guardan los ingredientes que usas en cada producto. Cuando registres una producción, se cargan solos y solo cambias las cantidades si hace falta.')];
+  if (!state.products.length || !state.ingredients.length) {
+    out.push(empty('Para armar una receta primero necesitas ingredientes y un producto.',
+      el('div', { class: 'row', style: 'justify-content:center' },
+        !state.ingredients.length ? goBtn('ingredientes', 'Ir a Ingredientes') : null,
+        !state.products.length ? goBtn('produccion', 'Agregar producto') : null)));
+    return [section('Mis recetas', ...out)];
+  }
+  const list = el('div', { class: 'list' });
+  state.products.forEach((p) => list.append(recipeEdit && recipeEdit.pid === p.id ? recipeEditor(p) : recipeCard(p)));
+  out.push(list);
+  return [section('Mis recetas', ...out)];
+}
+
+function recipeCard(p) {
+  const r = recipeOf(p.id);
+  const card = el('article', { class: 'card' }, el('div', { class: 'card-top' }, el('h3', null, p.name)));
+  if (!r) {
+    card.append(el('p', { class: 'when' }, 'Todavía sin receta.'),
+      el('div', { class: 'row' }, el('button', { class: 'btn small', type: 'button', onclick: () => { recipeEdit = { pid: p.id, lines: [{ iid: '', qty: '' }], units: '' }; render(); } }, 'Crear receta')));
+    return card;
+  }
+  const c = recipeCost(r);
+  card.append(
+    el('ul', { style: 'margin:0;padding-left:18px' }, r.lines.map((l) => { const i = ingById(l.iid); return el('li', null, nf.format(l.qty) + ' ' + i.unit + ' de ' + i.name); })),
+    el('p', { class: 'hint' }, 'Con los precios de hoy cuesta ', b(gs(c)), r.units > 0 ? [' y salen ', b(String(r.units)), ' unidades (', b(gs(c / r.units)), ' c/u).'] : '.'),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => {
+        recipeEdit = { pid: p.id, lines: r.lines.map((l) => ({ iid: l.iid, qty: String(l.qty).replace('.', ',') })), units: r.units ? String(r.units) : '' }; armedId = null; render();
+      } }, 'Editar receta'),
+      confirmDelete('r' + p.id, 'Borrar receta', () => { delete p.recipe; persist(); notice('Receta borrada.'); })));
+  return card;
+}
+
+function recipeEditor(p) {
+  const ed = recipeEdit;
+  const lines = el('div', { class: 'lines' });
+  ed.lines.forEach((l, idx) => {
+    const isel = el('select', { 'aria-label': 'Ingrediente' }, el('option', { value: '' }, 'Elige un ingrediente'),
+      state.ingredients.map((i) => el('option', { value: i.id }, i.name + ' (' + i.unit + ')')));
+    isel.value = l.iid;
+    const ing = ingById(l.iid);
+    const unitSpan = el('span', { class: 'unit' }, ing ? ing.unit : '');
+    const q = el('input', { type: 'text', inputmode: 'decimal', value: l.qty, placeholder: 'Cantidad', 'aria-label': 'Cantidad' });
+    isel.addEventListener('change', () => { l.iid = isel.value; const i2 = ingById(l.iid); unitSpan.textContent = i2 ? i2.unit : ''; });
+    q.addEventListener('input', () => { l.qty = q.value; });
+    lines.append(el('div', { class: 'line' }, isel, el('div', { class: 'lineq' }, q, unitSpan),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { ed.lines.splice(idx, 1); if (!ed.lines.length) ed.lines.push({ iid: '', qty: '' }); render(); } }, 'Quitar')));
+  });
+  const units = el('input', { type: 'text', inputmode: 'numeric', id: 'r-units', value: ed.units, placeholder: 'Opcional' });
+  units.addEventListener('input', () => { ed.units = units.value; });
+  return el('article', { class: 'card' },
+    el('div', { class: 'card-top' }, el('h3', null, 'Receta de ' + p.name)),
+    el('span', { class: 'fieldset-title' }, 'Ingredientes'), lines,
+    el('button', { class: 'btn ghost small', type: 'button', onclick: () => { ed.lines.push({ iid: '', qty: '' }); render(); } }, 'Agregar otro ingrediente'),
+    el('label', { for: 'r-units' }, '¿Cuántas unidades salen más o menos?', units),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn small', type: 'button', onclick: () => {
+        const ls = ed.lines.filter((l) => ingById(l.iid) && num(l.qty) > 0).map((l) => ({ iid: l.iid, qty: num(l.qty) }));
+        if (!ls.length) { notice('Agrega al menos un ingrediente con su cantidad.'); return; }
+        p.recipe = { lines: ls, units: Math.floor(num(ed.units)) || 0 };
+        recipeEdit = null; persist(); notice('Receta guardada: ' + p.name);
+      } }, 'Guardar receta'),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { recipeEdit = null; render(); } }, 'Cancelar')));
+}
+
+/* ---------- Copia de seguridad ---------- */
+function backupFile() {
+  const data = { app: 'el-buen-sabor', version: 1, fecha: new Date().toISOString(), datos: state };
+  const name = 'El buen sabor copia ' + dayKey(new Date()) + '.json';
+  return new File([JSON.stringify(data, null, 1)], name, { type: 'application/json' });
+}
+function downloadBackup() {
+  const f = backupFile();
+  const a = el('a', { href: URL.createObjectURL(f), download: f.name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  notice('Copia descargada: ' + f.name);
+}
+async function shareBackup() {
+  const f = backupFile();
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  downloadBackup();
+}
+let pendingImport = null;
+function viewCopia() {
+  const total = state.products.length + state.ingredients.length + state.productions.length + state.sales.length;
+  const exp = el('div', { class: 'card' },
+    el('p', null, 'Guarda una copia de todos tus datos: ingredientes, productos, producciones, ventas y descartes.'),
+    el('p', { class: 'hint' }, 'Hazlo antes de cada actualización de la app y de vez en cuando. Guárdala en tu WhatsApp, Drive o correo, fuera del teléfono.'),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn', type: 'button', disabled: !total, onclick: shareBackup }, 'Compartir copia'),
+      el('button', { class: 'btn ghost', type: 'button', disabled: !total, onclick: downloadBackup }, 'Descargar copia')));
+
+  const file = el('input', { type: 'file', accept: '.json,application/json', id: 'imp-file', style: 'padding-top:10px' });
+  file.addEventListener('change', async () => {
+    pendingImport = null;
+    const f = file.files && file.files[0];
+    if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      const d = j && j.datos ? j.datos : j;
+      if (!d || !['ingredients', 'products', 'productions', 'sales'].some((k) => Array.isArray(d[k]))) throw new Error('formato');
+      pendingImport = { d, name: f.name };
+    } catch (e) { notice('Ese archivo no es una copia de El buen sabor.'); }
+    render();
+  });
+  const imp = el('div', { class: 'card' },
+    el('p', null, 'Recuperar datos desde una copia guardada.'),
+    el('label', { for: 'imp-file' }, 'Elige el archivo de la copia (.json)', file));
+  if (pendingImport) {
+    const d = pendingImport.d, cnt = (k) => (Array.isArray(d[k]) ? d[k].length : 0);
+    imp.append(
+      el('p', { class: 'hint' }, 'La copia ', b(pendingImport.name), ' tiene ', b(String(cnt('products'))), ' productos, ', b(String(cnt('ingredients'))), ' ingredientes, ', b(String(cnt('productions'))), ' producciones y ', b(String(cnt('sales'))), ' ventas. Va a reemplazar lo que tienes ahora en la app.'),
+      el('div', { class: 'row' },
+        confirmDelete('import', 'Reemplazar con la copia', () => {
+          applyData(pendingImport.d); pendingImport = null; persist(); notice('Datos recuperados de la copia.');
+        }),
+        el('button', { class: 'btn ghost small', type: 'button', onclick: () => { pendingImport = null; render(); } }, 'Cancelar')));
+  }
+  return [section('Copia de seguridad', exp), section('Recuperar una copia', imp)];
+}
+
+function applyData(d) {
+  // La base entrega los datos congelados: se copian para poder modificarlos.
+  const c = d ? JSON.parse(JSON.stringify(d)) : {};
+  const arr = (k) => (Array.isArray(c[k]) ? c[k] : []);
+  state = { ingredients: arr('ingredients'), products: arr('products'), productions: arr('productions'), sales: arr('sales'), waste: arr('waste') };
+}
+
+window.addEventListener('hashchange', () => {
+  try {
+    const h = location.hash.slice(1);
+    if (VIEWS.includes(h) && h !== tab) { tab = h; render(); }
+  } catch (e) { /* sin hash */ }
+});
+
+(async function start() {
+  $('gear').addEventListener('click', () => go(tab === 'copia' ? 'productos' : 'copia'));
+  $('fab').addEventListener('click', () => { recipeEdit = null; go(tab === 'recetas' ? 'produccion' : 'recetas'); });
+  render();
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) {
+    try { applyData(JSON.parse(localStorage.getItem(LS) || 'null')); } catch (e) { /* vacío */ }
+    loaded = true;
+    render();
+    return;
+  }
+  docRef = db.doc('app/state');
+  const timer = setTimeout(() => notice('Todavía no se pueden leer los datos. Puede que lo que ves no esté al día.'), 10000);
+  docRef.onSnapshot((snap) => {
+    if (!snap.metadata.fromCache) clearTimeout(timer);
+    applyData(snap.exists ? snap.data() : null);
+    loaded = true;
+    render();
+  }, () => {
+    clearTimeout(timer);
+    loaded = true;
+    render();
+    notice('No se pudieron leer los datos guardados.');
+  });
+})();
+</script>
+
+<script>if ("serviceWorker" in navigator) { addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }</script>
+</html>
