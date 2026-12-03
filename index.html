@@ -139,7 +139,12 @@ details.prod > summary b { font-weight: 700; overflow-wrap: anywhere; }
 .pos { color: var(--good); }
 .neg { color: var(--bad); }
 
-#notice { position: fixed; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); z-index: 20; pointer-events: none; }
+.fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 18; width: 62px; height: 62px; border-radius: 999px; border: 3px solid #FFFFFF; background: var(--accent-soft); box-shadow: 0 6px 18px -4px rgba(226, 106, 155, .7); cursor: pointer; padding: 6px; display: grid; place-items: center; }
+.fab svg { width: 100%; height: 100%; }
+.fab[aria-current="page"] { background: var(--btn); }
+@media (prefers-reduced-motion: no-preference) { .fab { animation: flota 3s ease-in-out infinite; } @keyframes flota { 50% { transform: translateY(-4px); } } }
+body { padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
+#notice { position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); padding: 0 calc(90px + env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); z-index: 20; pointer-events: none; }
 #notice p { max-width: 640px; margin: 0 auto; background: var(--btn); color: var(--btn-ink); border-radius: 999px; padding: 12px 18px; font-weight: 700; box-shadow: var(--shadow); text-align: center; }
 @media (prefers-reduced-motion: no-preference) { #notice p { animation: up .18s ease-out; } @keyframes up { from { transform: translateY(8px); opacity: 0; } } }
 </style>
@@ -172,6 +177,17 @@ details.prod > summary b { font-weight: 700; overflow-wrap: anywhere; }
   <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
   <div id="view"></div>
 </main>
+<button class="fab" id="fab" type="button" aria-label="Mis recetas" title="Mis recetas">
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M15 36h34l-4.5 20.5a3 3 0 0 1-2.9 2.3H22.4a3 3 0 0 1-2.9-2.3z" fill="#F8B4CF"/>
+    <path d="M11 37c0-5.8 4.7-10 10.5-10h21c5.8 0 10.5 4.2 10.5 10z" fill="#FFD9E8" stroke="#F4A5C6" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M17 28c0-4.7 3.8-8 8.4-8h13.2c4.6 0 8.4 3.3 8.4 8z" fill="#FFE6F0" stroke="#F4A5C6" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M24.5 21c0-4.2 3.2-7.2 7.5-7.2s7.5 3 7.5 7.2z" fill="#FFF3F8" stroke="#F4A5C6" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="32" cy="10.5" r="4.4" fill="#F26B9A"/>
+    <circle cx="27" cy="45" r="2" fill="#6B2145"/><circle cx="37" cy="45" r="2" fill="#6B2145"/>
+    <path d="M29.5 49.2q2.5 2.4 5 0" stroke="#6B2145" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+  </svg>
+</button>
 <div id="notice" aria-live="polite"></div>
 
 <script>
@@ -184,7 +200,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const LS = 'control-panetones';
 const UNITS = [['kg', 'kg'], ['g', 'g'], ['l', 'litros'], ['ml', 'ml'], ['unid', 'unidades']];
 const TABS = [['ingredientes', 'Ingredientes'], ['produccion', 'Producción'], ['productos', 'Productos'], ['balance', 'Balance']];
-const VIEWS = TABS.map((t) => t[0]).concat(['copia']);
+const VIEWS = TABS.map((t) => t[0]).concat(['copia', 'recetas']);
 
 function num(v) {
   let s = String(v == null ? '' : v).trim();
@@ -317,10 +333,11 @@ function render() {
   $('tabs').replaceChildren(...TABS.map(([k, label]) =>
     el('button', { class: 'tab', type: 'button', 'aria-current': tab === k ? 'page' : null, onclick: () => go(k) }, label)));
   $('gear').setAttribute('aria-current', tab === 'copia' ? 'page' : 'false');
+  $('fab').setAttribute('aria-current', tab === 'recetas' ? 'page' : 'false');
   const v = $('view');
   if (!loaded) { v.replaceChildren(empty('Cargando…')); return; }
   sumEl = null;
-  const views = { productos: viewProductos, produccion: viewProduccion, ingredientes: viewIngredientes, balance: viewBalance, copia: viewCopia };
+  const views = { productos: viewProductos, produccion: viewProduccion, ingredientes: viewIngredientes, balance: viewBalance, copia: viewCopia, recetas: viewRecetas };
   v.replaceChildren(...(views[tab] || viewProductos)().filter(Boolean));
 }
 
@@ -488,7 +505,8 @@ function updateSummary() {
 }
 
 function viewProduccion() {
-  const out = [banner()];
+  const out = [banner(), recipeOfferBox()];
+  out.push(fold('stock0', 'Ya tengo productos hechos', false, initialStockForm()));
   out.push(fold('addp', 'Agregar producto', !state.products.length, addProductForm(), el('div', { style: 'padding:0 18px 18px' }, pendingProducts())));
   if (!state.products.length || !state.ingredients.length) {
     const falta = [];
@@ -496,7 +514,6 @@ function viewProduccion() {
     if (!state.products.length) falta.push(empty('Agrega arriba el producto que vas a hacer (solo el nombre).'));
     out.push(section('Registrar producción', ...falta));
   } else out.push(section('Registrar producción', productionForm()));
-  out.push(fold('stock0', 'Ya tengo productos hechos', false, initialStockForm()));
   out.push(section('Producciones por día', productionHistory()));
   return out;
 }
@@ -541,9 +558,10 @@ function productionForm() {
   draft.lines.forEach((l) => { if (l.iid && !ingById(l.iid)) l.iid = ''; });
   const date = el('input', { type: 'date', id: 'd-date', value: draft.date });
   date.addEventListener('input', () => { draft.date = date.value; });
-  const sel = el('select', { id: 'd-prod' }, el('option', { value: '' }, 'Elige el producto'), state.products.map((p) => el('option', { value: p.id }, p.name)));
+  const sel = el('select', { id: 'd-prod' }, el('option', { value: '' }, 'Elige el producto'), state.products.map((p) => el('option', { value: p.id }, p.name + (recipeOf(p.id) ? ' 🧁' : ''))));
   sel.value = draft.pid;
-  sel.addEventListener('change', () => { draft.pid = sel.value; updateSummary(); });
+  sel.addEventListener('change', () => { draft.pid = sel.value; loadRecipe(); render(); });
+  const rec = draft.fromRecipe ? recipeOf(draft.pid) : null;
   const units = el('input', { type: 'text', inputmode: 'numeric', id: 'd-units', placeholder: 'Ej.: 8', value: draft.units });
   units.addEventListener('input', () => { draft.units = units.value; updateSummary(); });
   const extra = el('input', { type: 'text', inputmode: 'numeric', id: 'd-extra', placeholder: 'Ej.: 15000', value: draft.extra });
@@ -551,6 +569,15 @@ function productionForm() {
 
   const lines = el('div', { class: 'lines' });
   draft.lines.forEach((l, idx) => {
+    if (rec) {
+      // Con receta: los ingredientes vienen fijos, solo se cambian las cantidades.
+      const i = ingById(l.iid);
+      if (!i) return;
+      const q = el('input', { type: 'text', inputmode: 'decimal', value: l.qty, 'aria-label': 'Cantidad de ' + i.name });
+      q.addEventListener('input', () => { l.qty = q.value; updateSummary(); });
+      lines.append(el('label', null, i.name, el('div', { class: 'lineq' }, q, el('span', { class: 'unit' }, i.unit))));
+      return;
+    }
     const isel = el('select', { 'aria-label': 'Ingrediente' }, el('option', { value: '' }, 'Elige un ingrediente'),
       state.ingredients.map((i) => el('option', { value: i.id }, i.name + ' (' + i.unit + ')')));
     isel.value = l.iid;
@@ -584,17 +611,25 @@ function productionForm() {
     const c = used.reduce((a, l) => a + l.qty * l.unitCost, 0) + num(draft.extra);
     if (c <= 0) { notice('Agrega al menos un ingrediente con su cantidad.'); return; }
     state.productions.push({ id: uid(), date: draft.date, pid: p.id, name: p.name, units: n, extra: num(draft.extra), lines: used, cost: c, t: Date.now() });
+    // ¿Ofrecer guardar en la receta? Si no tenía receta, o si cambió alguna cantidad.
+    const newLines = used.map((l) => ({ iid: l.iid, qty: l.qty }));
+    const old = recipeOf(p.id);
+    const changed = !old || old.lines.length !== newLines.length || old.lines.some((l, k) => l.iid !== newLines[k].iid || l.qty !== newLines[k].qty);
+    recipeOffer = changed && newLines.length ? { pid: p.id, lines: newLines, isNew: !old } : null;
     const keepDate = draft.date;
     draft = newDraft(); draft.date = keepDate;
     persist();
     notice('Producción guardada: ' + n + ' × ' + p.name + ' (' + gs(c / n) + ' c/u). Stock de ' + p.name + ': ' + availOf(p.id));
+    window.scrollTo(0, 0);
   } },
     el('div', { class: 'two' },
       el('label', { for: 'd-date' }, 'Día', date),
       el('label', { for: 'd-units' }, 'Cantidad que salió', units)),
     el('label', { for: 'd-prod' }, 'Producto', sel),
-    el('div', { class: 'lines' }, el('span', { class: 'fieldset-title' }, 'Ingredientes usados'), lines,
-      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { draft.lines.push({ iid: '', qty: '' }); render(); } }, 'Agregar otro ingrediente')),
+    rec
+      ? el('div', { class: 'lines' }, el('span', { class: 'fieldset-title' }, '🧁 Ingredientes de tu receta (cambia las cantidades si hace falta)'), lines)
+      : el('div', { class: 'lines' }, el('span', { class: 'fieldset-title' }, 'Ingredientes usados'), lines,
+        el('button', { class: 'btn ghost small', type: 'button', onclick: () => { draft.lines.push({ iid: '', qty: '' }); render(); } }, 'Agregar otro ingrediente')),
     el('label', { for: 'd-extra' }, 'Otros gastos de esta producción: gas, luz, etc. (Gs.)', extra),
     sumEl,
     el('button', { class: 'btn', type: 'submit' }, 'Guardar producción')));
@@ -763,6 +798,108 @@ function viewBalance() {
   return [banner(), summary, section('Ganancia por producto', byProduct), section('Ventas por día', byDay), section('Últimas ventas', history), section('Descartados', wasteView)];
 }
 
+/* ---------- Mis recetas ---------- */
+// La receta se guarda dentro del producto: p.recipe = { lines: [{ iid, qty }], units }.
+let recipeOffer = null;
+let recipeEdit = null; // { pid, lines: [{ iid, qty }], units }
+function recipeOf(pid) {
+  const p = state.products.find((x) => x.id === pid);
+  if (!p || !p.recipe || !Array.isArray(p.recipe.lines)) return null;
+  const lines = p.recipe.lines.filter((l) => ingById(l.iid));
+  return lines.length ? { lines, units: p.recipe.units || 0 } : null;
+}
+const recipeCost = (r) => r.lines.reduce((a, l) => a + l.qty * unitCost(ingById(l.iid)), 0);
+function loadRecipe() {
+  const r = recipeOf(draft.pid);
+  const was = draft.fromRecipe;
+  draft.fromRecipe = !!r;
+  if (r) {
+    draft.lines = r.lines.map((l) => ({ iid: l.iid, qty: String(l.qty).replace('.', ',') }));
+    if (r.units) draft.units = String(r.units);
+  } else if (was) { draft.lines = [{ iid: '', qty: '' }]; draft.units = ''; }
+}
+function recipeOfferBox() {
+  if (!recipeOffer) return null;
+  const p = state.products.find((x) => x.id === recipeOffer.pid);
+  if (!p) { recipeOffer = null; return null; }
+  const msg = recipeOffer.isNew ? '¿Guardar estos ingredientes como la receta de ' : '¿Guardar las nuevas cantidades en tu receta de ';
+  return el('div', { class: 'suggest' },
+    el('span', null, '🧁 ', msg, b(p.name), '?'),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn small', type: 'button', onclick: () => {
+        p.recipe = { lines: recipeOffer.lines, units: (p.recipe && p.recipe.units) || 0 };
+        recipeOffer = null; persist(); notice('Receta guardada: ' + p.name);
+      } }, 'Sí, guardar'),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { recipeOffer = null; render(); } }, 'No')));
+}
+
+function viewRecetas() {
+  const out = [el('p', { class: 'hint' }, '🧁 Aquí se guardan los ingredientes que usas en cada producto. Cuando registres una producción, se cargan solos y solo cambias las cantidades si hace falta.')];
+  if (!state.products.length || !state.ingredients.length) {
+    out.push(empty('Para armar una receta primero necesitas ingredientes y un producto.',
+      el('div', { class: 'row', style: 'justify-content:center' },
+        !state.ingredients.length ? goBtn('ingredientes', 'Ir a Ingredientes') : null,
+        !state.products.length ? goBtn('produccion', 'Agregar producto') : null)));
+    return [section('Mis recetas', ...out)];
+  }
+  const list = el('div', { class: 'list' });
+  state.products.forEach((p) => list.append(recipeEdit && recipeEdit.pid === p.id ? recipeEditor(p) : recipeCard(p)));
+  out.push(list);
+  return [section('Mis recetas', ...out)];
+}
+
+function recipeCard(p) {
+  const r = recipeOf(p.id);
+  const card = el('article', { class: 'card' }, el('div', { class: 'card-top' }, el('h3', null, p.name)));
+  if (!r) {
+    card.append(el('p', { class: 'when' }, 'Todavía sin receta.'),
+      el('div', { class: 'row' }, el('button', { class: 'btn small', type: 'button', onclick: () => { recipeEdit = { pid: p.id, lines: [{ iid: '', qty: '' }], units: '' }; render(); } }, 'Crear receta')));
+    return card;
+  }
+  const c = recipeCost(r);
+  card.append(
+    el('ul', { style: 'margin:0;padding-left:18px' }, r.lines.map((l) => { const i = ingById(l.iid); return el('li', null, nf.format(l.qty) + ' ' + i.unit + ' de ' + i.name); })),
+    el('p', { class: 'hint' }, 'Con los precios de hoy cuesta ', b(gs(c)), r.units > 0 ? [' y salen ', b(String(r.units)), ' unidades (', b(gs(c / r.units)), ' c/u).'] : '.'),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => {
+        recipeEdit = { pid: p.id, lines: r.lines.map((l) => ({ iid: l.iid, qty: String(l.qty).replace('.', ',') })), units: r.units ? String(r.units) : '' }; armedId = null; render();
+      } }, 'Editar receta'),
+      confirmDelete('r' + p.id, 'Borrar receta', () => { delete p.recipe; persist(); notice('Receta borrada.'); })));
+  return card;
+}
+
+function recipeEditor(p) {
+  const ed = recipeEdit;
+  const lines = el('div', { class: 'lines' });
+  ed.lines.forEach((l, idx) => {
+    const isel = el('select', { 'aria-label': 'Ingrediente' }, el('option', { value: '' }, 'Elige un ingrediente'),
+      state.ingredients.map((i) => el('option', { value: i.id }, i.name + ' (' + i.unit + ')')));
+    isel.value = l.iid;
+    const ing = ingById(l.iid);
+    const unitSpan = el('span', { class: 'unit' }, ing ? ing.unit : '');
+    const q = el('input', { type: 'text', inputmode: 'decimal', value: l.qty, placeholder: 'Cantidad', 'aria-label': 'Cantidad' });
+    isel.addEventListener('change', () => { l.iid = isel.value; const i2 = ingById(l.iid); unitSpan.textContent = i2 ? i2.unit : ''; });
+    q.addEventListener('input', () => { l.qty = q.value; });
+    lines.append(el('div', { class: 'line' }, isel, el('div', { class: 'lineq' }, q, unitSpan),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { ed.lines.splice(idx, 1); if (!ed.lines.length) ed.lines.push({ iid: '', qty: '' }); render(); } }, 'Quitar')));
+  });
+  const units = el('input', { type: 'text', inputmode: 'numeric', id: 'r-units', value: ed.units, placeholder: 'Opcional' });
+  units.addEventListener('input', () => { ed.units = units.value; });
+  return el('article', { class: 'card' },
+    el('div', { class: 'card-top' }, el('h3', null, 'Receta de ' + p.name)),
+    el('span', { class: 'fieldset-title' }, 'Ingredientes'), lines,
+    el('button', { class: 'btn ghost small', type: 'button', onclick: () => { ed.lines.push({ iid: '', qty: '' }); render(); } }, 'Agregar otro ingrediente'),
+    el('label', { for: 'r-units' }, '¿Cuántas unidades salen más o menos?', units),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn small', type: 'button', onclick: () => {
+        const ls = ed.lines.filter((l) => ingById(l.iid) && num(l.qty) > 0).map((l) => ({ iid: l.iid, qty: num(l.qty) }));
+        if (!ls.length) { notice('Agrega al menos un ingrediente con su cantidad.'); return; }
+        p.recipe = { lines: ls, units: Math.floor(num(ed.units)) || 0 };
+        recipeEdit = null; persist(); notice('Receta guardada: ' + p.name);
+      } }, 'Guardar receta'),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { recipeEdit = null; render(); } }, 'Cancelar')));
+}
+
 /* ---------- Copia de seguridad ---------- */
 function backupFile() {
   const data = { app: 'el-buen-sabor', version: 1, fecha: new Date().toISOString(), datos: state };
@@ -838,6 +975,7 @@ window.addEventListener('hashchange', () => {
 
 (async function start() {
   $('gear').addEventListener('click', () => go(tab === 'copia' ? 'productos' : 'copia'));
+  $('fab').addEventListener('click', () => { recipeEdit = null; go(tab === 'recetas' ? 'produccion' : 'recetas'); });
   render();
   let db = null;
   try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
