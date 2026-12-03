@@ -1,0 +1,19 @@
+EL BUEN SABOR - app instalable
+
+Que hay aqui
+- index.html: la app completa (funciona sin internet y guarda los datos en el propio telefono).
+- manifest.webmanifest, sw.js e iconos: lo que hace que el telefono la trate como una app.
+
+Como instalarla en el telefono (sin APK)
+1. Sube esta carpeta a un hosting gratuito que de una direccion https (por ejemplo Netlify, Cloudflare Pages o GitHub Pages).
+2. Abre esa direccion en Chrome del telefono.
+3. Menu de Chrome (tres puntos) > "Instalar app" o "Agregar a la pantalla principal".
+
+Como convertirla en APK
+1. Con la direccion https del paso anterior, entra a pwabuilder.com y pega la direccion.
+2. Elige el paquete de Android y descarga el archivo.
+3. Sigue las instrucciones que da PWABuilder para instalarlo o publicarlo.
+
+Importante
+- Los datos se guardan solo en ese telefono. Si borras los datos del navegador o de la app, se pierden.
+- Esta version no se sincroniza con la que esta dentro de Claude.
