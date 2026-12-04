@@ -95,6 +95,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .cmp.down { background: #FDE2E2; color: #8A1F1F; }
 .topbar { height: 9px; border-radius: 99px; background: var(--btn); margin: 3px 0 9px; }
 .foldin { padding: 0 14px 14px; }
+.wamsg { white-space: pre-wrap; font: inherit; font-size: .92rem; background: #E7F4DE; color: #1F4A14; border-radius: 14px 14px 14px 4px; padding: 10px 12px; margin: 0; }
+.btn.wa { background: #2E9E4F; border-color: #2E9E4F; color: #FFFFFF; box-shadow: 0 3px 0 #1F6E37; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
 .stats div { border-top: 2px dotted var(--line); padding-top: 10px; min-width: 0; }
 .stats dt { color: var(--muted); font-size: .82rem; }
@@ -456,7 +458,24 @@ function viewProductos() {
   if (!inv.length) list.append(empty('Todavía no hay productos en el inventario. Aparecen aquí cuando registras su producción.', goBtn('produccion', 'Ir a Producción')));
   else inv.forEach((p) => list.append(productCard(p)));
   const guide = el('div', { class: 'suggest' }, el('span', null, 'Aquí registras las ventas: toca ', b('Vendí'), ' en cada producto. Lo vendido y la ganancia los ves en ', b('Balance'), '. Si algo salió mal o fue prueba o muestra, toca ', b('Descartar'), '.'), goBtn('balance', 'Ver Balance'));
-  return [banner(), guide, section('Mis productos', list)];
+  return [banner(), guide, section('Mis productos', list), inv.length ? priceShare() : null];
+}
+
+/* Compartir lista de precios por WhatsApp: solo productos con stock y precio. */
+function priceListText() {
+  const ps = state.products.filter((p) => p.price > 0 && availOf(p.id) > 0);
+  if (!ps.length) return '';
+  return '🧁 *El buen sabor* 🧁\nEsto tenemos hoy:\n\n'
+    + ps.map((p) => '• ' + p.name + ' — ' + gs(p.price)).join('\n')
+    + '\n\nEscríbeme para hacer tu pedido 😊';
+}
+function priceShare() {
+  const txt = priceListText();
+  if (!txt) return section('Compartir precios', el('p', { class: 'hint' }, 'Cuando tengas productos con precio y disponibles, aquí puedes mandar la lista por WhatsApp.'));
+  return section('Compartir precios', el('div', { class: 'card' },
+    el('p', { class: 'when', style: 'margin:0' }, 'Así le llega el mensaje a tus clientes (solo productos disponibles):'),
+    el('pre', { class: 'wamsg' }, txt.replace(/\*/g, '')),
+    el('a', { class: 'btn wa', href: 'https://wa.me/?text=' + encodeURIComponent(txt), target: '_blank', rel: 'noopener' }, 'Compartir por WhatsApp')));
 }
 
 function addProductForm() {
