@@ -105,6 +105,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .card { background: var(--surface); border: 2px solid var(--line); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; box-shadow: var(--shadow); }
 .card-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .card-top h3 { color: var(--accent); font-size: 1.2rem; overflow-wrap: anywhere; min-width: 0; }
+.soon { display: inline-block; background: #FFF1D6; color: #6B4206; font-size: .75rem; font-weight: 800; padding: 2px 10px; border-radius: 99px; }
+.fresh { display: inline-block; background: #E7F4DE; color: #2F6B1E; font-size: .75rem; font-weight: 800; padding: 2px 10px; border-radius: 99px; }
 .low { display: inline-block; background: #FDE2E2; color: #A12A2A; font-size: .75rem; font-weight: 800; padding: 2px 10px; border-radius: 99px; margin-top: 6px; }
 .ok { color: #2F6B1E; }
 .alert { background: #FDE2E2; color: #8A1F1F; border-radius: 18px; padding: 10px 14px; font-size: .92rem; }
@@ -262,7 +264,7 @@ let queue = Promise.resolve();
 const qtys = {};
 const openMap = {};
 let sumEl = null;
-const newDraft = () => ({ date: dayKey(new Date()), pid: '', units: '', extra: '', lines: [{ iid: '', qty: '' }] });
+const newDraft = () => ({ date: dayKey(new Date()), pid: '', units: '', extra: '', life: '', exp: '', lines: [{ iid: '', qty: '' }] });
 let draft = newDraft();
 let tab = 'productos';
 try { const h = location.hash.slice(1); if (VIEWS.includes(h)) tab = h; } catch (e) { /* sin hash */ }
@@ -306,6 +308,40 @@ const prodUnits = (pid) => state.productions.filter((x) => x.pid === pid).reduce
 const prodCost = (pid) => state.productions.filter((x) => x.pid === pid).reduce((a, x) => a + x.cost, 0);
 const soldOf = (pid) => state.sales.filter((s) => s.pid === pid).reduce((a, s) => a + s.qty, 0);
 const wasteOf = (pid) => state.waste.filter((w) => w.pid === pid).reduce((a, w) => a + w.qty, 0);
+/* Lotes: cada producción es un lote con su fecha de vencimiento (x.exp, opcional).
+   Lo vendido y descartado se descuenta primero de los lotes que vencen antes. */
+const SOON_DAYS = 7;
+function lotsOf(pid) {
+  const lots = state.productions.filter((x) => x.pid === pid)
+    .map((x) => ({ exp: x.exp || '', left: x.units, date: x.date, t: x.t || 0 }))
+    .sort((a, c) => (a.exp || '9999') < (c.exp || '9999') ? -1 : (a.exp || '9999') > (c.exp || '9999') ? 1 : (a.date < c.date ? -1 : a.date > c.date ? 1 : a.t - c.t));
+  let used = soldOf(pid) + wasteOf(pid);
+  for (const l of lots) { const k = Math.min(l.left, used); l.left -= k; used -= k; }
+  // Agrupar por fecha lo que queda.
+  const by = new Map();
+  lots.filter((l) => l.left > 0).forEach((l) => by.set(l.exp, (by.get(l.exp) || 0) + l.left));
+  return [...by.entries()].map(([exp, n]) => ({ exp, n }));
+}
+function expiryInfo() {
+  let soon = 0, gone = 0; const soonN = new Set(), goneN = new Set();
+  state.products.forEach((p) => lotsOf(p.id).forEach((l) => {
+    if (!l.exp) return;
+    const d = daysTo(l.exp);
+    if (d < 0) { gone += l.n; goneN.add(p.name); } else if (d <= SOON_DAYS) { soon += l.n; soonN.add(p.name); }
+  }));
+  return { soon, gone, soonN: [...soonN], goneN: [...goneN] };
+}
+function expTxt(k) {
+  const d = daysTo(k);
+  if (d < -1) return 'venció hace ' + (-d) + ' días';
+  if (d === -1) return 'venció ayer';
+  if (d === 0) return 'vence hoy';
+  if (d === 1) return 'vence mañana';
+  if (d <= SOON_DAYS) return 'vence en ' + d + ' días';
+  const [y, m, dd] = k.split('-'); return 'vence el ' + dd + '/' + m;
+}
+const expiringNow = () => state.products.some((p) => lotsOf(p.id).some((l) => l.exp && daysTo(l.exp) <= 1));
+const addDays = (k, n) => { const d = parseDay(k); d.setDate(d.getDate() + n); return dayKey(d); };
 const availOf = (pid) => prodUnits(pid) - soldOf(pid) - wasteOf(pid);
 // El costo promedio solo usa las producciones con costo conocido (el stock inicial puede venir sin costo).
 const avgCost = (pid) => {
@@ -412,7 +448,8 @@ function render() {
   const strip = el('div', { class: 'tabscroll' }, ...TABS.map(([k, label]) =>
     el('button', { class: 'tab', type: 'button', 'data-tab': k, 'aria-current': tab === k ? 'page' : null, onclick: () => go(k) }, label,
       k === 'ingredientes' && loaded && lowIngs().length ? el('span', { class: 'dot', 'aria-label': 'hay ingredientes por acabarse' }) : null,
-      k === 'pedidos' && loaded && urgentOrders() ? el('span', { class: 'dot', 'aria-label': 'hay pedidos para entregar pronto' }) : null)));
+      k === 'pedidos' && loaded && urgentOrders() ? el('span', { class: 'dot', 'aria-label': 'hay pedidos para entregar pronto' }) : null,
+      k === 'productos' && loaded && expiringNow() ? el('span', { class: 'dot', 'aria-label': 'hay productos vencidos o por vencer' }) : null)));
   // Flecha: indica que hay más pestañas y desliza el menú. Cambia de lado según dónde estés.
   const arrow = el('button', { class: 'tabarrow', type: 'button', 'aria-label': 'Ver más secciones' }, '›');
   const fade = el('div', { class: 'tabfade', 'aria-hidden': 'true' });
@@ -458,7 +495,11 @@ function viewProductos() {
   if (!inv.length) list.append(empty('Todavía no hay productos en el inventario. Aparecen aquí cuando registras su producción.', goBtn('produccion', 'Ir a Producción')));
   else inv.forEach((p) => list.append(productCard(p)));
   const guide = el('div', { class: 'suggest' }, el('span', null, 'Aquí registras las ventas: toca ', b('Vendí'), ' en cada producto. Lo vendido y la ganancia los ves en ', b('Balance'), '. Si algo salió mal o fue prueba o muestra, toca ', b('Descartar'), '.'), goBtn('balance', 'Ver Balance'));
-  return [banner(), guide, section('Mis productos', list), inv.length ? priceShare() : null];
+  const ex = expiryInfo();
+  const avisos = [];
+  if (ex.gone) avisos.push(el('div', { class: 'alert' }, '⚠️ ', b(ex.gone === 1 ? '1 unidad ya venció' : ex.gone + ' unidades ya vencieron'), ': ' + ex.goneN.join(', ') + '. Descártalas con ', b('Descartar'), ' → ', b('Venció'), '.'));
+  if (ex.soon) avisos.push(el('div', { class: 'suggest', style: 'background:#FFF1D6;color:#6B4206' }, el('span', null, '⏰ Tienes ', b(ex.soon === 1 ? '1 producto' : ex.soon + ' productos'), ' que vencen en los próximos ' + SOON_DAYS + ' días: ' + ex.soonN.join(', ') + '. Conviene venderlos primero.')));
+  return [banner(), ...avisos, guide, section('Mis productos', list), inv.length ? priceShare() : null];
 }
 
 /* Compartir lista de precios por WhatsApp: solo productos con stock y precio. */
@@ -529,6 +570,17 @@ function productCard(p) {
       el('div', null, el('dt', null, 'Ganancia por unidad'), el('dd', { class: 'num' }, unit != null ? gs(unit) + ' (' + Math.round((unit / cost) * 100) + '%)' : '—')),
       el('div', null, el('dt', null, 'Hechos / vendidos / descartados'), el('dd', { class: 'num' }, made + ' / ' + sold + ' / ' + lost))));
 
+  const lots = lotsOf(p.id);
+  if (lots.some((l) => l.exp)) {
+    card.append(el('div', null, el('div', { class: 'when', style: 'margin-bottom:4px' }, 'Por fecha de vencimiento:'),
+      el('div', { class: 'rows' }, ...lots.map((l) => {
+        const d = l.exp ? daysTo(l.exp) : null;
+        const cls = d == null ? 'tag' : d < 0 ? 'low' : d <= SOON_DAYS ? 'soon' : 'fresh';
+        return el('div', { class: 'rowitem', style: 'padding-top:8px;padding-bottom:8px' },
+          el('span', null, l.n + (l.n === 1 ? ' unidad' : ' unidades')),
+          el('span', { class: cls, style: 'margin:0' }, l.exp ? expTxt(l.exp) : 'sin fecha'));
+      }))));
+  }
   if (cost != null) {
     card.append(el('div', { class: 'suggest' },
       el('span', null, 'Con ' + markup + '% de ganancia sobre el costo, el precio sugerido es ', b(gs(sug))),
@@ -597,7 +649,7 @@ function sell(p, q) {
 }
 
 function wastePanel(p, q) {
-  const reasons = ['Salió mal', 'Prueba', 'Muestra'];
+  const reasons = ['Salió mal', 'Venció', 'Prueba', 'Muestra'];
   return el('div', { class: 'suggest' },
     el('span', null, 'Descartar ', b(String(q)), q === 1 ? ' unidad. ¿Por qué?' : ' unidades. ¿Por qué?'),
     el('div', { class: 'row' },
@@ -653,6 +705,7 @@ function initialStockForm() {
   sel.addEventListener('change', () => { nameLbl.hidden = sel.value !== NEW; });
   const units = el('input', { id: 's-units', type: 'text', inputmode: 'numeric', placeholder: 'Ej.: 5' });
   const cost = el('input', { id: 's-cost', type: 'text', inputmode: 'numeric', placeholder: 'Si no sabes, déjalo vacío' });
+  const sexp = el('input', { id: 's-exp', type: 'date' });
   return el('form', { onsubmit: (e) => {
     e.preventDefault();
     let p = state.products.find((x) => x.id === sel.value);
@@ -666,7 +719,9 @@ function initialStockForm() {
     const n = Math.floor(num(units.value));
     if (!(n > 0)) { notice('Escribe cuántas unidades ya tienes.'); return; }
     const c = num(cost.value);
-    state.productions.push({ id: uid(), kind: 'inicial', date: dayKey(new Date()), pid: p.id, name: p.name, units: n, extra: 0, lines: [], cost: c > 0 ? c * n : 0, t: Date.now() });
+    const ini = { id: uid(), kind: 'inicial', date: dayKey(new Date()), pid: p.id, name: p.name, units: n, extra: 0, lines: [], cost: c > 0 ? c * n : 0, t: Date.now() };
+    if (sexp.value) ini.exp = sexp.value;
+    state.productions.push(ini);
     openMap.stock0 = false;
     persist();
     notice('Stock agregado: ' + n + ' × ' + p.name + '. Disponibles: ' + availOf(p.id));
@@ -676,6 +731,7 @@ function initialStockForm() {
     el('div', { class: 'two' },
       el('label', { for: 's-units' }, 'Cuántos tienes', units),
       el('label', { for: 's-cost' }, 'Costo por unidad aprox. (Gs.)', cost)),
+    el('label', { for: 's-exp' }, 'Vence el (opcional)', sexp),
     el('button', { class: 'btn', type: 'submit' }, 'Agregar al inventario'));
 }
 
@@ -683,10 +739,24 @@ function productionForm() {
   if (!state.products.some((p) => p.id === draft.pid)) draft.pid = '';
   draft.lines.forEach((l) => { if (l.iid && !ingById(l.iid)) l.iid = ''; });
   const date = el('input', { type: 'date', id: 'd-date', value: draft.date });
-  date.addEventListener('input', () => { draft.date = date.value; });
+  const life = el('input', { type: 'text', inputmode: 'numeric', id: 'd-life', placeholder: 'Ej.: 30', value: draft.life || '' });
+  const exp = el('input', { type: 'date', id: 'd-exp', value: draft.exp || '' });
+  const syncExp = () => { const n = Math.floor(num(draft.life)); if (n > 0 && draft.date) { draft.exp = addDays(draft.date, n); exp.value = draft.exp; } };
+  date.addEventListener('input', () => { draft.date = date.value; syncExp(); });
+  life.addEventListener('input', () => { draft.life = life.value; if (!life.value.trim()) { draft.exp = ''; exp.value = ''; } else syncExp(); });
+  exp.addEventListener('input', () => {
+    draft.exp = exp.value;
+    if (exp.value && draft.date) { const n = Math.round((parseDay(exp.value) - parseDay(draft.date)) / 86400000); draft.life = n > 0 ? String(n) : ''; life.value = draft.life; }
+  });
   const sel = el('select', { id: 'd-prod' }, el('option', { value: '' }, 'Elige el producto'), state.products.map((p) => el('option', { value: p.id }, p.name + (recipeOf(p.id) ? ' 🧁' : ''))));
   sel.value = draft.pid;
-  sel.addEventListener('change', () => { draft.pid = sel.value; loadRecipe(); render(); });
+  sel.addEventListener('change', () => {
+    draft.pid = sel.value; loadRecipe();
+    // La app recuerda cuántos días dura cada producto y propone la fecha.
+    const pp = state.products.find((x) => x.id === draft.pid);
+    draft.life = pp && pp.life > 0 ? String(pp.life) : ''; draft.exp = pp && pp.life > 0 && draft.date ? addDays(draft.date, pp.life) : '';
+    render();
+  });
   const rec = draft.fromRecipe ? recipeOf(draft.pid) : null;
   const units = el('input', { type: 'text', inputmode: 'numeric', id: 'd-units', placeholder: 'Ej.: 8', value: draft.units });
   units.addEventListener('input', () => { draft.units = units.value; updateSummary(); });
@@ -745,7 +815,11 @@ function productionForm() {
       taken.push({ iid: i.id, qty: r3(Math.min(i.stock, l.qty)) });
       i.stock = r3(Math.max(0, i.stock - l.qty));
     });
-    state.productions.push({ id: uid(), date: draft.date, pid: p.id, name: p.name, units: n, extra: num(draft.extra), lines: used, taken, cost: c, t: Date.now() });
+    const prod = { id: uid(), date: draft.date, pid: p.id, name: p.name, units: n, extra: num(draft.extra), lines: used, taken, cost: c, t: Date.now() };
+    if (draft.exp) prod.exp = draft.exp;
+    const lf = Math.floor(num(draft.life));
+    if (lf > 0) p.life = lf;
+    state.productions.push(prod);
     const lowNow = used.map((l) => ingById(l.iid)).filter(isLow).map((i) => i.name);
     // ¿Ofrecer guardar en la receta? Si no tenía receta, o si cambió alguna cantidad.
     const newLines = used.map((l) => ({ iid: l.iid, qty: l.qty }));
@@ -768,6 +842,10 @@ function productionForm() {
       ? el('div', { class: 'lines' }, el('span', { class: 'fieldset-title' }, '🧁 Ingredientes de tu receta (cambia las cantidades si hace falta)'), lines)
       : el('div', { class: 'lines' }, el('span', { class: 'fieldset-title' }, 'Ingredientes usados'), lines,
         el('button', { class: 'btn ghost small', type: 'button', onclick: () => { draft.lines.push({ iid: '', qty: '' }); render(); } }, 'Agregar otro ingrediente')),
+    el('div', { class: 'two' },
+      el('label', { for: 'd-life' }, 'Dura (días)', life),
+      el('label', { for: 'd-exp' }, 'Vence el', exp)),
+    el('p', { class: 'when', style: 'margin:-4px 0 0' }, 'Opcional. La app recuerda cuántos días dura cada producto. Si lo dejas vacío, no vence.'),
     el('label', { for: 'd-extra' }, 'Otros gastos de esta producción: gas, luz, etc. (Gs.)', extra),
     sumEl,
     el('button', { class: 'btn', type: 'submit' }, 'Guardar producción')));
@@ -789,6 +867,7 @@ function productionHistory() {
         el('summary', null, el('b', null, x.units + ' × ' + x.name + (x.kind === 'inicial' ? ' (stock inicial)' : '')), el('span', { class: 'num when' }, x.cost > 0 ? gs(x.cost / x.units) + ' c/u' : 'sin costo')),
         el('div', { class: 'prod-body' },
           x.kind === 'inicial' ? el('p', null, 'Productos que ya tenías hechos antes de usar la app.') : null,
+          x.exp ? el('p', null, 'Vence: ', b(longDay(x.exp))) : null,
           el('p', null, (x.kind === 'inicial' ? 'Costo aproximado: ' : 'Costo total de la producción: '), b(x.cost > 0 ? gs(x.cost) : 'sin costo')),
           el('ul', null, x.lines.map((l) => el('li', null, nf.format(l.qty) + ' ' + l.unit + ' de ' + l.name + ' · ' + gs(l.qty * l.unitCost))),
             x.extra > 0 ? el('li', null, 'Otros gastos · ' + gs(x.extra)) : null),
