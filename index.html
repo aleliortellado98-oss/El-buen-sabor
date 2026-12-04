@@ -141,9 +141,10 @@ details.prod > summary b { font-weight: 700; overflow-wrap: anywhere; }
 
 .fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 18; width: 62px; height: 62px; border-radius: 999px; border: 3px solid #FFFFFF; background: var(--accent-soft); box-shadow: 0 6px 18px -4px rgba(226, 106, 155, .7); cursor: pointer; padding: 6px; display: grid; place-items: center; }
 .fab svg { width: 100%; height: 100%; }
+.fab-label { position: absolute; bottom: calc(100% + 6px); right: -2px; white-space: nowrap; background: var(--accent); color: #FFFFFF; font-family: var(--font-head, inherit); font-weight: 800; font-size: .82rem; line-height: 1; padding: 6px 11px; border-radius: 999px; box-shadow: 0 4px 10px -4px rgba(226, 106, 155, .8); pointer-events: none; }
 .fab[aria-current="page"] { background: var(--btn); }
 @media (prefers-reduced-motion: no-preference) { .fab { animation: flota 3s ease-in-out infinite; } @keyframes flota { 50% { transform: translateY(-4px); } } }
-body { padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
+body { padding-bottom: calc(200px + env(safe-area-inset-bottom, 0px)); }
 #notice { position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); padding: 0 calc(90px + env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); z-index: 20; pointer-events: none; }
 #notice p { max-width: 640px; margin: 0 auto; background: var(--btn); color: var(--btn-ink); border-radius: 999px; padding: 12px 18px; font-weight: 700; box-shadow: var(--shadow); text-align: center; }
 @media (prefers-reduced-motion: no-preference) { #notice p { animation: up .18s ease-out; } @keyframes up { from { transform: translateY(8px); opacity: 0; } } }
@@ -178,6 +179,7 @@ body { padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
   <div id="view"></div>
 </main>
 <button class="fab" id="fab" type="button" aria-label="Mis recetas" title="Mis recetas">
+  <span class="fab-label" aria-hidden="true">Mis recetas</span>
   <svg viewBox="0 0 64 64" aria-hidden="true">
     <path d="M15 36h34l-4.5 20.5a3 3 0 0 1-2.9 2.3H22.4a3 3 0 0 1-2.9-2.3z" fill="#F8B4CF"/>
     <path d="M11 37c0-5.8 4.7-10 10.5-10h21c5.8 0 10.5 4.2 10.5 10z" fill="#FFD9E8" stroke="#F4A5C6" stroke-width="1.6" stroke-linejoin="round"/>
