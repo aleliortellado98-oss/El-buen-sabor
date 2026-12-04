@@ -838,26 +838,35 @@ function viewBalance() {
     const ss = state.sales.filter((s) => s.pid === p.id);
     const q = ss.reduce((a, s) => a + s.qty, 0);
     const ing = ss.reduce((a, s) => a + s.qty * s.price, 0);
-    const gan = ss.reduce((a, s) => a + s.qty * (s.price - s.cost), 0) - state.waste.filter((w) => w.pid === p.id).reduce((a, w) => a + w.qty * w.cost, 0);
-    return { p, q, ing, gan };
+    const ws = state.waste.filter((w) => w.pid === p.id);
+    const desc = ws.reduce((a, w) => a + w.qty, 0);
+    const gan = ss.reduce((a, s) => a + s.qty * (s.price - s.cost), 0) - ws.reduce((a, w) => a + w.qty * w.cost, 0);
+    return { p, q, ing, gan, desc };
   });
   const byProduct = perProd.length
     ? el('div', { class: 'rows' }, ...perProd.map((r) => el('div', { class: 'rowitem' },
-      el('div', null, el('div', { class: 'what' }, r.p.name), el('div', { class: 'when num' }, r.q + ' vendidos · ingresos ' + gs(r.ing))),
+      el('div', null, el('div', { class: 'what' }, r.p.name), el('div', { class: 'when num' }, r.q + ' vendidos · ingresos ' + gs(r.ing) + (r.desc ? ' · ' + r.desc + (r.desc === 1 ? ' descartado' : ' descartados') : ''))),
       el('b', { class: 'num ' + (r.gan < 0 ? 'neg' : 'pos') }, gs(r.gan)))))
     : empty('Aquí vas a ver cuánto ganas con cada producto.');
 
   const days = new Map();
   for (const s of state.sales) {
     const k = dayKey(new Date(s.t));
-    const d = days.get(k) || { q: 0, ing: 0, gan: 0 };
+    const d = days.get(k) || { q: 0, ing: 0, gan: 0, desc: 0 };
     d.q += s.qty; d.ing += s.qty * s.price; d.gan += s.qty * (s.price - s.cost);
+    days.set(k, d);
+  }
+  // Lo descartado también se descuenta de la ganancia del día (igual que en "Ganancia por producto").
+  for (const w of state.waste) {
+    const k = dayKey(new Date(w.t));
+    const d = days.get(k) || { q: 0, ing: 0, gan: 0, desc: 0 };
+    d.desc += w.qty; d.gan -= w.qty * w.cost;
     days.set(k, d);
   }
   const dayRows = [...days.entries()].sort((a, b2) => (a[0] < b2[0] ? 1 : -1)).slice(0, 14);
   const byDay = dayRows.length
     ? el('div', { class: 'rows' }, ...dayRows.map(([k, d]) => el('div', { class: 'rowitem' },
-      el('div', null, el('div', { class: 'what', style: 'text-transform:capitalize' }, longDay(k)), el('div', { class: 'when num' }, d.q + ' vendidos · ingresos ' + gs(d.ing))),
+      el('div', null, el('div', { class: 'what', style: 'text-transform:capitalize' }, longDay(k)), el('div', { class: 'when num' }, d.q + ' vendidos · ingresos ' + gs(d.ing) + (d.desc ? ' · ' + d.desc + (d.desc === 1 ? ' descartado' : ' descartados') : ''))),
       el('b', { class: 'num ' + (d.gan < 0 ? 'neg' : 'pos') }, gs(d.gan)))))
     : empty('Las ventas de cada día aparecen aquí.');
 
