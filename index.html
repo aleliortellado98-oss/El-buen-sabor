@@ -60,11 +60,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .gear[aria-current="page"] { background: var(--btn); border-color: var(--btn); }
 
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; padding: 0 0 env(safe-area-inset-bottom, 0px); background: var(--surface); border-top: 2px solid var(--line); }
-.tabscroll { display: flex; gap: 6px; overflow-x: auto; scroll-behavior: smooth; scrollbar-width: none; padding: 8px 54px 8px max(10px, env(safe-area-inset-left, 0px)); }
+.tabscroll { display: flex; gap: 6px; overflow-x: auto; scroll-behavior: smooth; scrollbar-width: none; padding: 8px 60px 8px max(10px, env(safe-area-inset-left, 0px)); }
 .tabscroll::-webkit-scrollbar { display: none; }
 .tabscroll .tab { flex: none; padding: 0 16px; font-size: .82rem; }
-.tabarrow { position: absolute; right: 0; top: 0; bottom: env(safe-area-inset-bottom, 0px); width: 48px; border: 0; border-left: 2px solid var(--line); background: var(--surface); color: var(--accent); font-size: 1.7rem; font-weight: 800; cursor: pointer; }
-.tabarrow.left { right: auto; left: 0; border-left: 0; border-right: 2px solid var(--line); }
+.tabarrow { position: absolute; right: 6px; top: calc(50% - env(safe-area-inset-bottom, 0px) / 2); transform: translateY(-50%); width: 44px; height: 44px; border-radius: 999px; border: 3px solid #FFFFFF; background: var(--accent); color: #FFFFFF; font-size: 1.6rem; font-weight: 800; line-height: 1; cursor: pointer; box-shadow: 0 0 0 2px var(--line), 0 4px 12px -3px rgba(201, 79, 130, .8); display: grid; place-items: center; padding: 0 0 3px; z-index: 2; }
+.tabarrow.left { right: auto; left: 6px; }
+.tabfade { position: absolute; top: 0; bottom: 0; right: 0; width: 76px; pointer-events: none; background: linear-gradient(to right, rgba(255, 255, 255, 0), var(--surface) 62%); z-index: 1; }
+.tabfade.left { right: auto; left: 0; background: linear-gradient(to left, rgba(255, 255, 255, 0), var(--surface) 62%); }
 .tab { min-height: 48px; padding: 0 2px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; font-size: .74rem; letter-spacing: -.01em; cursor: pointer; white-space: nowrap; }
 .tab[aria-current="page"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
 
@@ -79,6 +81,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .profit { font-family: var(--font-head); font-weight: 600; font-size: 2.4rem; line-height: 1.1; }
 .profit.pos { color: var(--good); }
 .profit.neg { color: var(--bad); }
+.mes { display: flex; align-items: center; justify-content: space-between; background: var(--accent-soft); border-radius: 999px; padding: 5px; }
+.mes b { font-family: var(--font-head); font-size: 1.1rem; color: var(--brand); }
+.mes button { width: 42px; height: 42px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); color: var(--accent); font-size: 1.4rem; font-weight: 800; cursor: pointer; }
+.mes button:disabled { opacity: .35; cursor: default; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { background: var(--accent-soft); border-radius: 18px; padding: 10px 12px; }
+.tile span { display: block; font-size: .82rem; color: var(--muted); font-weight: 600; }
+.tile b { font-size: 1.15rem; }
+.tile.good { background: #E7F4DE; } .tile.good b, .tile.good span { color: #2F6B1E; }
+.tile.bad { background: #FDE2E2; } .tile.bad b, .tile.bad span { color: #8A1F1F; }
+.cmp { display: inline-block; border-radius: 999px; padding: 5px 12px; font-size: .85rem; font-weight: 700; background: #E7F4DE; color: #2F6B1E; }
+.cmp.down { background: #FDE2E2; color: #8A1F1F; }
+.topbar { height: 9px; border-radius: 99px; background: var(--btn); margin: 3px 0 9px; }
+.foldin { padding: 0 14px 14px; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
 .stats div { border-top: 2px dotted var(--line); padding-top: 10px; min-width: 0; }
 .stats dt { color: var(--muted); font-size: .82rem; }
@@ -397,12 +413,13 @@ function render() {
       k === 'pedidos' && loaded && urgentOrders() ? el('span', { class: 'dot', 'aria-label': 'hay pedidos para entregar pronto' }) : null)));
   // Flecha: indica que hay más pestañas y desliza el menú. Cambia de lado según dónde estés.
   const arrow = el('button', { class: 'tabarrow', type: 'button', 'aria-label': 'Ver más secciones' }, '›');
+  const fade = el('div', { class: 'tabfade', 'aria-hidden': 'true' });
   const syncArrow = () => {
     const end = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4;
     const fits = strip.scrollWidth <= strip.clientWidth + 4;
-    arrow.hidden = fits;
+    arrow.hidden = fits; fade.hidden = fits;
     arrow.textContent = end ? '‹' : '›';
-    arrow.classList.toggle('left', end);
+    arrow.classList.toggle('left', end); fade.classList.toggle('left', end);
     arrow.setAttribute('aria-label', end ? 'Volver al principio del menú' : 'Ver más secciones');
     tabScroll = strip.scrollLeft;
   };
@@ -411,14 +428,14 @@ function render() {
     strip.scrollBy({ left: end ? -strip.scrollWidth : strip.clientWidth * 0.7 });
   });
   strip.addEventListener('scroll', syncArrow, { passive: true });
-  $('tabs').replaceChildren(strip, arrow);
+  $('tabs').replaceChildren(strip, fade, arrow);
   strip.style.scrollBehavior = 'auto';
   strip.scrollLeft = tabScroll;
   const cur = strip.querySelector('[aria-current="page"]');
   if (cur) {
     const l = cur.offsetLeft, r = l + cur.offsetWidth;
     if (l < strip.scrollLeft + 10) strip.scrollLeft = l - 10;
-    else if (r > strip.scrollLeft + strip.clientWidth - 54) strip.scrollLeft = r - strip.clientWidth + 60;
+    else if (r > strip.scrollLeft + strip.clientWidth - 60) strip.scrollLeft = r - strip.clientWidth + 66;
   }
   strip.style.scrollBehavior = '';
   syncArrow();
@@ -880,6 +897,70 @@ function addIngredientForm() {
 }
 
 /* ---------- Balance de ventas ---------- */
+/* Resumen de un mes: 'YYYY-MM'. */
+let balMonth = null;
+const monthKey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1);
+const monthName = (k) => { const [y, m] = k.split('-').map(Number); return new Intl.DateTimeFormat('es-PY', { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1)); };
+const monthOnly = (k) => { const [y, m] = k.split('-').map(Number); return new Intl.DateTimeFormat('es-PY', { month: 'long' }).format(new Date(y, m - 1, 1)); };
+function shiftMonth(k, n) { const [y, m] = k.split('-').map(Number); return monthKey(new Date(y, m - 1 + n, 1)); }
+function monthStats(k) {
+  const inM = (t) => monthKey(new Date(t)) === k;
+  const ss = state.sales.filter((x) => inM(x.t));
+  const ws = state.waste.filter((x) => inM(x.t));
+  const vendido = ss.reduce((a, x) => a + x.qty * x.price, 0);
+  const ganancia = ss.reduce((a, x) => a + x.qty * (x.price - x.cost), 0) - ws.reduce((a, w) => a + w.qty * w.cost, 0);
+  const gastado = state.productions.filter((x) => x.kind !== 'inicial' && x.date.slice(0, 7) === k).reduce((a, x) => a + x.cost, 0);
+  const pedidos = state.orders.filter((o) => o.status === 'entregado' && o.deliveredT && inM(o.deliveredT)).length;
+  const by = new Map();
+  ss.forEach((x) => by.set(x.name, (by.get(x.name) || 0) + x.qty));
+  const top = [...by.entries()].sort((a, c) => c[1] - a[1]).slice(0, 3);
+  return { vendido, ganancia, gastado, pedidos, top, hay: ss.length + ws.length > 0 || gastado > 0 };
+}
+function firstMonth() {
+  const ts = [].concat(state.sales.map((x) => x.t), state.waste.map((x) => x.t), state.productions.map((x) => parseDay(x.date).getTime()));
+  return ts.length ? monthKey(new Date(Math.min(...ts))) : monthKey(new Date());
+}
+function monthSummary() {
+  const now = monthKey(new Date());
+  if (!balMonth) balMonth = now;
+  const first = firstMonth();
+  const k = balMonth;
+  const m = monthStats(k);
+  const prevK = shiftMonth(k, -1);
+  const prev = monthStats(prevK);
+  const nav = el('div', { class: 'mes' },
+    el('button', { type: 'button', 'aria-label': 'Mes anterior', disabled: k <= first, onclick: () => { balMonth = shiftMonth(k, -1); render(); } }, '‹'),
+    el('b', null, monthName(k).replace(/^./, (c) => c.toUpperCase())),
+    el('button', { type: 'button', 'aria-label': 'Mes siguiente', disabled: k >= now, onclick: () => { balMonth = shiftMonth(k, 1); render(); } }, '›'));
+  const tile = (label, val, cls) => el('div', { class: 'tile ' + (cls || '') }, el('span', null, label), el('b', { class: 'num' }, val));
+  const box = el('section', { class: 'balance', 'aria-label': 'Resumen del mes' }, nav);
+  if (!m.hay) {
+    box.append(el('p', { class: 'when', style: 'margin:0;text-align:center' }, k === now ? 'Este mes todavía no hay ventas. ¡A vender! 🧁' : 'Ese mes no hubo movimientos.'));
+    return box;
+  }
+  box.append(el('div', { class: 'tiles' },
+    tile('Vendido', gs(m.vendido)),
+    tile('Ganancia', gs(m.ganancia), m.ganancia > 0 ? 'good' : m.ganancia < 0 ? 'bad' : ''),
+    tile('Gastado en producir', gs(m.gastado)),
+    tile('Pedidos entregados', String(m.pedidos))));
+  // Comparación con el mes anterior (solo si ese mes tuvo ganancia, para que el porcentaje tenga sentido).
+  if (prev.hay && prev.ganancia > 0) {
+    const pct = Math.round(((m.ganancia - prev.ganancia) / prev.ganancia) * 100);
+    const mes = monthOnly(prevK);
+    if (pct > 0) box.append(el('span', { class: 'cmp' }, '📈 Ganaste ' + pct + '% más que en ' + mes));
+    else if (pct < 0) box.append(el('span', { class: 'cmp down' }, 'Ganaste ' + (-pct) + '% menos que en ' + mes + (k === now ? '. ¡El mes todavía no terminó!' : '')));
+    else box.append(el('span', { class: 'cmp' }, 'Ganaste lo mismo que en ' + mes));
+  }
+  if (m.top.length) {
+    const mx = m.top[0][1];
+    box.append(el('div', null, el('div', { style: 'font-weight:800;margin-bottom:6px' }, '🏆 Lo más vendido'),
+      ...m.top.map(([n, q], i) => el('div', null,
+        el('div', { style: 'display:flex;justify-content:space-between;gap:8px;font-size:.92rem' }, el('span', null, (i + 1) + '. ' + n), el('span', { class: 'num' }, q + (q === 1 ? ' vendido' : ' vendidos'))),
+        el('div', { class: 'topbar', style: 'width:' + Math.max(6, Math.round((q / mx) * 100)) + '%' })))));
+  }
+  return box;
+}
+
 function viewBalance() {
   let ingresos = 0, costoV = 0, unidadesV = 0;
   for (const s of state.sales) { ingresos += s.qty * s.price; costoV += s.qty * s.cost; unidadesV += s.qty; }
@@ -961,7 +1042,13 @@ function viewBalance() {
       } }, 'Deshacer'))))
     : empty('Lo que descartes (salió mal, prueba o muestra) aparece aquí y se descuenta de la ganancia.');
 
-  return [banner(), summary, section('Ganancia por producto', byProduct), section('Ventas por día', byDay), section('Últimas ventas', history), section('Descartados', wasteView)];
+  const inside = (x) => el('div', { class: 'foldin' }, x);
+  return [banner(), section('Resumen del mes', monthSummary()),
+    fold('b-total', 'Balance desde el principio', false, inside(summary)),
+    fold('b-prod', 'Ganancia por producto', false, inside(byProduct)),
+    fold('b-dia', 'Ventas por día', false, inside(byDay)),
+    fold('b-ult', 'Últimas ventas', false, inside(history)),
+    fold('b-desc', 'Descartados', false, inside(wasteView))];
 }
 
 /* ---------- Pedidos ---------- */
