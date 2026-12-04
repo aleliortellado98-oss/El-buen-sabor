@@ -59,7 +59,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .gear { flex: none; align-self: flex-start; width: 48px; height: 48px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); font-size: 1.4rem; cursor: pointer; }
 .gear[aria-current="page"] { background: var(--btn); border-color: var(--btn); }
 
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--surface); border-top: 2px solid var(--line); }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; padding: 0 0 env(safe-area-inset-bottom, 0px); background: var(--surface); border-top: 2px solid var(--line); }
+.tabscroll { display: flex; gap: 6px; overflow-x: auto; scroll-behavior: smooth; scrollbar-width: none; padding: 8px 54px 8px max(10px, env(safe-area-inset-left, 0px)); }
+.tabscroll::-webkit-scrollbar { display: none; }
+.tabscroll .tab { flex: none; padding: 0 16px; font-size: .82rem; }
+.tabarrow { position: absolute; right: 0; top: 0; bottom: env(safe-area-inset-bottom, 0px); width: 48px; border: 0; border-left: 2px solid var(--line); background: var(--surface); color: var(--accent); font-size: 1.7rem; font-weight: 800; cursor: pointer; }
+.tabarrow.left { right: auto; left: 0; border-left: 0; border-right: 2px solid var(--line); }
 .tab { min-height: 48px; padding: 0 2px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; font-size: .74rem; letter-spacing: -.01em; cursor: pointer; white-space: nowrap; }
 .tab[aria-current="page"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
 
@@ -101,6 +106,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .stepper { display: inline-flex; align-items: center; border: 2px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--field); }
 .stepper button { width: 44px; height: 44px; border: 0; background: transparent; font-size: 1.4rem; font-weight: 700; cursor: pointer; }
 .stepper output { min-width: 40px; text-align: center; font-weight: 700; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .btn { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 2px solid var(--btn); background: var(--btn); color: var(--btn-ink); font-weight: 700; cursor: pointer; box-shadow: 0 3px 0 var(--press); }
 .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--press); }
 .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); box-shadow: none; }
@@ -208,7 +214,8 @@ const roundPrice = (n) => Math.round(n / 500) * 500;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const LS = 'control-panetones';
 const UNITS = [['kg', 'kg'], ['g', 'g'], ['l', 'litros'], ['ml', 'ml'], ['unid', 'unidades']];
-const TABS = [['ingredientes', 'Ingredientes'], ['produccion', 'Producción'], ['productos', 'Productos'], ['balance', 'Balance']];
+const TABS = [['ingredientes', 'Ingredientes'], ['produccion', 'Producción'], ['pedidos', 'Pedidos'], ['productos', 'Productos'], ['balance', 'Balance']];
+let tabScroll = 0;
 const VIEWS = TABS.map((t) => t[0]).concat(['copia', 'recetas']);
 
 function num(v) {
@@ -384,15 +391,43 @@ function confirmDelete(id, label, action) {
 }
 
 function render() {
-  $('tabs').replaceChildren(...TABS.map(([k, label]) =>
-    el('button', { class: 'tab', type: 'button', 'aria-current': tab === k ? 'page' : null, onclick: () => go(k) }, label,
-      k === 'ingredientes' && loaded && lowIngs().length ? el('span', { class: 'dot', 'aria-label': 'hay ingredientes por acabarse' }) : null)));
+  const strip = el('div', { class: 'tabscroll' }, ...TABS.map(([k, label]) =>
+    el('button', { class: 'tab', type: 'button', 'data-tab': k, 'aria-current': tab === k ? 'page' : null, onclick: () => go(k) }, label,
+      k === 'ingredientes' && loaded && lowIngs().length ? el('span', { class: 'dot', 'aria-label': 'hay ingredientes por acabarse' }) : null,
+      k === 'pedidos' && loaded && urgentOrders() ? el('span', { class: 'dot', 'aria-label': 'hay pedidos para entregar pronto' }) : null)));
+  // Flecha: indica que hay más pestañas y desliza el menú. Cambia de lado según dónde estés.
+  const arrow = el('button', { class: 'tabarrow', type: 'button', 'aria-label': 'Ver más secciones' }, '›');
+  const syncArrow = () => {
+    const end = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4;
+    const fits = strip.scrollWidth <= strip.clientWidth + 4;
+    arrow.hidden = fits;
+    arrow.textContent = end ? '‹' : '›';
+    arrow.classList.toggle('left', end);
+    arrow.setAttribute('aria-label', end ? 'Volver al principio del menú' : 'Ver más secciones');
+    tabScroll = strip.scrollLeft;
+  };
+  arrow.addEventListener('click', () => {
+    const end = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4;
+    strip.scrollBy({ left: end ? -strip.scrollWidth : strip.clientWidth * 0.7 });
+  });
+  strip.addEventListener('scroll', syncArrow, { passive: true });
+  $('tabs').replaceChildren(strip, arrow);
+  strip.style.scrollBehavior = 'auto';
+  strip.scrollLeft = tabScroll;
+  const cur = strip.querySelector('[aria-current="page"]');
+  if (cur) {
+    const l = cur.offsetLeft, r = l + cur.offsetWidth;
+    if (l < strip.scrollLeft + 10) strip.scrollLeft = l - 10;
+    else if (r > strip.scrollLeft + strip.clientWidth - 54) strip.scrollLeft = r - strip.clientWidth + 60;
+  }
+  strip.style.scrollBehavior = '';
+  syncArrow();
   $('gear').setAttribute('aria-current', tab === 'copia' ? 'page' : 'false');
   $('fab').setAttribute('aria-current', tab === 'recetas' ? 'page' : 'false');
   const v = $('view');
   if (!loaded) { v.replaceChildren(empty('Cargando…')); return; }
   sumEl = null;
-  const views = { productos: viewProductos, produccion: viewProduccion, ingredientes: viewIngredientes, balance: viewBalance, copia: viewCopia, recetas: viewRecetas };
+  const views = { productos: viewProductos, produccion: viewProduccion, ingredientes: viewIngredientes, balance: viewBalance, copia: viewCopia, recetas: viewRecetas, pedidos: viewPedidos };
   v.replaceChildren(...[backupReminder()].concat((views[tab] || viewProductos)()).filter(Boolean));
 }
 
@@ -929,6 +964,177 @@ function viewBalance() {
   return [banner(), summary, section('Ganancia por producto', byProduct), section('Ventas por día', byDay), section('Últimas ventas', history), section('Descartados', wasteView)];
 }
 
+/* ---------- Pedidos ---------- */
+// Pedido: { id, client, phone, pid, name, qty, price, date (entrega), sena, note, status: 'pendiente' | 'entregado', t, saleId }
+let orderDraft = null;
+const newOrderDraft = () => ({ client: '', phone: '', pid: '', qty: '', price: '', date: '', sena: '', note: '' });
+const pendingOrders = () => state.orders.filter((o) => o.status !== 'entregado').sort((a, c) => (a.date < c.date ? -1 : a.date > c.date ? 1 : a.t - c.t));
+const daysTo = (k) => Math.round((parseDay(k) - parseDay(dayKey(new Date()))) / 86400000);
+const urgentOrders = () => pendingOrders().filter((o) => daysTo(o.date) <= 1).length;
+function dueTag(k) {
+  const d = daysTo(k);
+  if (d < 0) return el('span', { class: 'low' }, 'Atrasado ' + (-d) + (d === -1 ? ' día' : ' días'));
+  if (d === 0) return el('span', { class: 'low' }, 'Es hoy');
+  if (d === 1) return el('span', { class: 'low' }, 'Mañana');
+  return el('span', { class: 'tag' }, 'En ' + d + ' días');
+}
+/* Celular para WhatsApp: si empieza con 0 se cambia por 595 (Paraguay). */
+function waNumber(ph) {
+  let d = String(ph || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = '595' + d.slice(1);
+  else if (d.length === 9 && d.startsWith('9')) d = '595' + d;
+  return d;
+}
+/* Cálculo de un pedido con la receta y los precios de hoy. */
+function orderEstimate(pid, qty) {
+  const r = recipeOf(pid);
+  if (r && r.units > 0 && qty > 0) {
+    const f = qty / r.units;
+    const cost = recipeCost(r) * f;
+    const falta = r.lines.map((l) => {
+      const i = ingById(l.iid);
+      const need = l.qty * f;
+      return { i, need, miss: tracked(i) ? need - i.stock : 0 };
+    }).filter((x) => x.miss > 0.0005);
+    return { cost, falta, how: 'receta' };
+  }
+  const c = avgCost(pid);
+  if (c && qty > 0) return { cost: c * qty, falta: null, how: 'promedio', noUnits: !!r };
+  return { cost: null, falta: null, how: 'nada', noUnits: !!r };
+}
+
+function viewPedidos() {
+  const out = [banner()];
+  if (!state.products.length) {
+    out.push(section('Pedidos', empty('Primero agrega un producto en Producción. Después puedes anotar pedidos.', goBtn('produccion', 'Ir a Producción'))));
+    return out;
+  }
+  if (!orderDraft) orderDraft = newOrderDraft();
+  out.push(fold('neword', 'Nuevo pedido', !state.orders.length, orderForm()));
+  const pend = pendingOrders();
+  const list = el('div', { class: 'list' });
+  if (!pend.length) list.append(empty('No hay pedidos por entregar. Cuando alguien te encargue algo, anótalo arriba en "Nuevo pedido".'));
+  else pend.forEach((o) => list.append(orderCard(o)));
+  out.push(section('Por entregar' + (pend.length ? ' (' + pend.length + ')' : ''), list));
+  const done = state.orders.filter((o) => o.status === 'entregado').sort((a, c) => (c.deliveredT || 0) - (a.deliveredT || 0)).slice(0, 10);
+  if (done.length) {
+    out.push(section('Entregados', el('div', { class: 'rows' }, ...done.map((o) => el('div', { class: 'rowitem' },
+      el('div', null, el('div', { class: 'what' }, o.client + ' · ' + o.qty + ' × ' + o.name), el('div', { class: 'when' }, 'Entregado el ' + longDay(dayKey(new Date(o.deliveredT || o.t))) + ' · ' + gs(o.qty * o.price))),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => {
+        state.sales = state.sales.filter((x) => x.id !== o.saleId);
+        o.status = 'pendiente'; delete o.saleId; delete o.deliveredT;
+        persist(); notice('Entrega deshecha. La venta se borró y el stock volvió.');
+      } }, 'Deshacer'))))));
+  }
+  return out;
+}
+
+function orderForm() {
+  const d = orderDraft;
+  const inp = (id, attrs, key) => {
+    const n = el('input', Object.assign({ id, value: d[key] }, attrs));
+    n.addEventListener('input', () => { d[key] = n.value; updateEst(); });
+    return n;
+  };
+  const client = inp('o-client', { type: 'text', maxlength: '60', placeholder: 'Ej.: María López', autocomplete: 'off' }, 'client');
+  const phone = inp('o-phone', { type: 'tel', inputmode: 'tel', placeholder: 'Ej.: 0981 123 456', autocomplete: 'off' }, 'phone');
+  const qty = inp('o-qty', { type: 'text', inputmode: 'numeric', placeholder: 'Ej.: 10' }, 'qty');
+  const price = inp('o-price', { type: 'text', inputmode: 'numeric', placeholder: 'Ej.: 30000' }, 'price');
+  const date = inp('o-date', { type: 'date' }, 'date');
+  const sena = inp('o-sena', { type: 'text', inputmode: 'numeric', placeholder: 'Opcional' }, 'sena');
+  const note = inp('o-note', { type: 'text', maxlength: '120', placeholder: 'Opcional. Ej.: sin pasas' }, 'note');
+  const sel = el('select', { id: 'o-prod' }, el('option', { value: '' }, 'Elige el producto'), state.products.map((p) => el('option', { value: p.id }, p.name + (recipeOf(p.id) ? ' 🧁' : ''))));
+  sel.value = d.pid;
+  sel.addEventListener('change', () => {
+    d.pid = sel.value;
+    const p = state.products.find((x) => x.id === d.pid);
+    if (p && p.price > 0 && !d.price) { d.price = String(p.price); price.value = d.price; }
+    updateEst();
+  });
+  const est = el('div', { class: 'hint' });
+  function updateEst() {
+    const q = Math.floor(num(d.qty)), pr = num(d.price), s0 = num(d.sena);
+    est.replaceChildren();
+    if (!d.pid || !(q > 0)) { est.append('Elige el producto y la cantidad, y aquí te calculo cuánto vas a gastar y ganar.'); return; }
+    const e = orderEstimate(d.pid, q);
+    const total = q * pr;
+    const rows = el('dl', { class: 'meta' });
+    const add = (k, v, cls) => rows.append(el('div', null, el('dt', null, k), el('dd', { class: 'num ' + (cls || '') }, v)));
+    if (pr > 0) add('Cobro total', gs(total));
+    if (e.cost != null) add('Gasto aprox.', gs(e.cost));
+    if (pr > 0 && e.cost != null) add('Ganancia aprox.', gs(total - e.cost), total - e.cost >= 0 ? 'ok' : 'neg');
+    if (pr > 0 && s0 > 0) add('Falta cobrar', gs(Math.max(0, total - s0)));
+    est.append(el('div', null, e.how === 'receta' ? 'Según tu receta y los precios de hoy:' : e.how === 'promedio' ? 'Según lo que te costó tu última producción:' : 'Todavía no puedo calcular el gasto de este producto.'), rows);
+    if (e.falta && e.falta.length) est.append(el('p', { style: 'margin:6px 0 0;color:#8A1F1F;font-weight:700' }, '🛒 Te falta comprar: ' + e.falta.map((x) => qtyTxt(x.i, x.miss) + ' de ' + x.i.name).join(', ') + '.'));
+    else if (e.falta) est.append(el('p', { style: 'margin:6px 0 0', class: 'ok' }, '✔ Te alcanzan los ingredientes que tienes.'));
+    if (e.noUnits) est.append(el('p', { style: 'margin:6px 0 0' }, 'Para calcular con la receta, pon en ', b('Mis recetas'), ' cuántas unidades salen.'));
+    else if (e.how !== 'receta') est.append(el('p', { style: 'margin:6px 0 0' }, 'Si guardas la receta de este producto, también te digo qué ingredientes te faltan.'));
+    const av = availOf(d.pid);
+    if (av > 0) est.append(el('p', { style: 'margin:6px 0 0' }, 'Ya tienes ' + av + ' hechos en Productos.'));
+  }
+  updateEst();
+  return el('form', { onsubmit: (ev) => {
+    ev.preventDefault();
+    const p = state.products.find((x) => x.id === d.pid);
+    const q = Math.floor(num(d.qty));
+    if (!d.client.trim()) { notice('Escribe el nombre del cliente.'); return; }
+    if (!p) { notice('Elige el producto del pedido.'); return; }
+    if (!(q > 0)) { notice('Escribe la cantidad.'); return; }
+    if (!(num(d.price) > 0)) { notice('Escribe el precio por unidad.'); return; }
+    if (!d.date) { notice('Elige la fecha de entrega.'); return; }
+    state.orders.push({ id: uid(), client: d.client.trim(), phone: d.phone.trim(), pid: p.id, name: p.name, qty: q, price: num(d.price), date: d.date, sena: num(d.sena), note: d.note.trim(), status: 'pendiente', t: Date.now() });
+    orderDraft = newOrderDraft();
+    openMap.neword = false;
+    persist();
+    notice('Pedido guardado: ' + q + ' × ' + p.name + ' para ' + d.client.trim() + '.');
+  } },
+    el('div', { class: 'two' }, el('label', { for: 'o-client' }, 'Cliente', client), el('label', { for: 'o-phone' }, 'Celular (opcional)', phone)),
+    el('label', { for: 'o-prod' }, 'Producto', sel),
+    el('div', { class: 'two' }, el('label', { for: 'o-qty' }, 'Cantidad', qty), el('label', { for: 'o-price' }, 'Precio por unidad (Gs.)', price)),
+    el('div', { class: 'two' }, el('label', { for: 'o-date' }, 'Día de entrega', date), el('label', { for: 'o-sena' }, 'Seña (Gs.)', sena)),
+    el('label', { for: 'o-note' }, 'Nota', note),
+    est,
+    el('button', { class: 'btn', type: 'submit' }, 'Guardar pedido'));
+}
+
+function orderCard(o) {
+  const p = state.products.find((x) => x.id === o.pid);
+  const total = o.qty * o.price;
+  const av = p ? Math.max(0, availOf(p.id)) : 0;
+  const card = el('article', { class: 'card' },
+    el('div', { class: 'card-top' }, el('div', { style: 'min-width:0' }, el('h3', null, o.client), dueTag(o.date)),
+      el('div', { class: 'stock' }, el('b', null, String(o.qty)), el('span', null, o.name))),
+    el('dl', { class: 'meta' },
+      el('div', null, el('dt', null, 'Entrega'), el('dd', null, longDay(o.date))),
+      el('div', null, el('dt', null, 'Total'), el('dd', { class: 'num' }, gs(total))),
+      o.sena > 0 ? el('div', null, el('dt', null, 'Seña'), el('dd', { class: 'num' }, gs(o.sena))) : null,
+      el('div', null, el('dt', null, 'Falta cobrar'), el('dd', { class: 'num' }, gs(Math.max(0, total - (o.sena || 0))))),
+      el('div', null, el('dt', null, 'Tienes hechos'), el('dd', { class: 'num ' + (av >= o.qty ? 'ok' : '') }, Math.min(av, o.qty) + ' de ' + o.qty))),
+    o.note ? el('p', { class: 'when' }, 'Nota: ' + o.note) : null);
+  const e = p ? orderEstimate(p.id, Math.max(0, o.qty - av)) : null;
+  if (e && av < o.qty && e.falta && e.falta.length) card.append(el('p', { class: 'when', style: 'color:#8A1F1F;font-weight:700' }, '🛒 Para los que faltan te falta comprar: ' + e.falta.map((x) => qtyTxt(x.i, x.miss) + ' de ' + x.i.name).join(', ') + '.'));
+  const actions = el('div', { class: 'row' });
+  if (p && av < o.qty) actions.append(el('button', { class: 'btn ghost small', type: 'button', onclick: () => {
+    draft = newDraft(); draft.pid = p.id; loadRecipe(); draft.units = String(o.qty - av); go('produccion');
+  } }, 'Producir los ' + (o.qty - av) + ' que faltan'));
+  if (p) actions.append(confirmDelete('ent' + o.id, '✔ Marcar entregado', () => {
+    const now = availOf(p.id);
+    if (now < o.qty) { notice('Tienes ' + Math.max(0, now) + ' hechos y el pedido es de ' + o.qty + '. Primero registra la producción que falta.'); render(); return; }
+    const sale = { id: uid(), pid: p.id, name: p.name, qty: o.qty, price: o.price, cost: avgCost(p.id) || 0, t: Date.now(), orderId: o.id };
+    state.sales.push(sale);
+    o.status = 'entregado'; o.saleId = sale.id; o.deliveredT = sale.t;
+    persist(); notice('Entregado. Se anotó la venta de ' + o.qty + ' × ' + p.name + ' por ' + gs(o.qty * o.price) + '.');
+  }));
+  if (p) { const eb = actions.lastChild; eb.classList.remove('danger'); }
+  const wa = waNumber(o.phone);
+  if (wa) actions.append(el('a', { class: 'btn ghost small', href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola ' + o.client + ', tu pedido de ' + o.qty + ' ' + o.name + ' de El buen sabor está listo 🧁'), target: '_blank', rel: 'noopener' }, 'Avisar por WhatsApp'));
+  actions.append(confirmDelete('del' + o.id, 'Eliminar', () => { state.orders = state.orders.filter((x) => x.id !== o.id); persist(); notice('Pedido eliminado.'); }));
+  card.append(actions);
+  return card;
+}
+
 /* ---------- Mis recetas ---------- */
 // La receta se guarda dentro del producto: p.recipe = { lines: [{ iid, qty }], units }.
 let recipeOffer = null;
@@ -1055,7 +1261,7 @@ async function shareBackup() {
 }
 let pendingImport = null;
 function viewCopia() {
-  const total = state.products.length + state.ingredients.length + state.productions.length + state.sales.length;
+  const total = state.products.length + state.ingredients.length + state.productions.length + state.sales.length + state.orders.length;
   const exp = el('div', { class: 'card' },
     el('p', null, 'Guarda una copia de todos tus datos: ingredientes, productos, producciones, ventas y descartes.'),
     el('p', { class: 'hint' }, 'Hazlo antes de cada actualización de la app y de vez en cuando. Guárdala en tu WhatsApp, Drive o correo, fuera del teléfono.'),
@@ -1111,7 +1317,7 @@ function applyData(d) {
   // La base entrega los datos congelados: se copian para poder modificarlos.
   const c = d ? JSON.parse(JSON.stringify(d)) : {};
   const arr = (k) => (Array.isArray(c[k]) ? c[k] : []);
-  state = { ingredients: arr('ingredients'), products: arr('products'), productions: arr('productions'), sales: arr('sales'), waste: arr('waste') };
+  state = { ingredients: arr('ingredients'), products: arr('products'), productions: arr('productions'), sales: arr('sales'), waste: arr('waste'), orders: arr('orders') };
 }
 
 window.addEventListener('hashchange', () => {
