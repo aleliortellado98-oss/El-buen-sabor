@@ -50,6 +50,8 @@ p { margin: 0; }
 .sub { color: var(--muted); font-size: .95rem; margin-top: 4px; }
 .num { font-variant-numeric: tabular-nums; }
 button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+#ing-search { margin-bottom: 12px; }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--btn); outline-offset: 2px; }
 
 .hero { display: flex; align-items: center; gap: 14px; }
@@ -80,6 +82,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .card { background: var(--surface); border: 2px solid var(--line); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; box-shadow: var(--shadow); }
 .card-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .card-top h3 { color: var(--accent); font-size: 1.2rem; overflow-wrap: anywhere; min-width: 0; }
+.low { display: inline-block; background: #FDE2E2; color: #A12A2A; font-size: .75rem; font-weight: 800; padding: 2px 10px; border-radius: 99px; margin-top: 6px; }
+.ok { color: #2F6B1E; }
+.alert { background: #FDE2E2; color: #8A1F1F; border-radius: 18px; padding: 10px 14px; font-size: .92rem; }
+.tab .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #E0443E; margin-left: 4px; vertical-align: 2px; }
 .tag { display: inline-block; background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 700; padding: 2px 10px; border-radius: 99px; margin-top: 6px; }
 .stock { text-align: center; flex: none; background: var(--accent-soft); border-radius: 18px; padding: 8px 14px; min-width: 76px; }
 .stock b { font-family: var(--font-head); font-size: 2rem; line-height: 1; display: block; color: var(--accent); }
@@ -102,6 +108,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .btn.danger.armed { background: var(--bad-soft); }
 .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .small { min-height: 38px; padding: 0 14px; font-size: .9rem; }
+.stockform { display: grid; gap: 12px; }
 .edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
 .empty { border: 2px dashed var(--line); background: var(--surface); border-radius: 24px; padding: 24px 18px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; }
@@ -221,6 +228,9 @@ let state = { ingredients: [], products: [], productions: [], sales: [], waste: 
 let docRef = null;
 let loaded = false;
 let editingId = null;
+let ingSearch = '';
+const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+let stockEdit = null; // { id, mode: 'compra' | 'contar' }
 let armedId = null;
 let wasteId = null;
 let queue = Promise.resolve();
@@ -260,6 +270,13 @@ function notice(msg) {
 /* Cálculos */
 const ingById = (id) => state.ingredients.find((i) => i.id === id);
 const unitCost = (i) => (i.qty > 0 ? i.price / i.qty : 0);
+// Stock de ingredientes: i.stock (cuánto queda, en la misma medida del paquete) e i.min (avisar cuando quede eso o menos).
+const tracked = (i) => typeof i.stock === 'number';
+const minOf = (i) => (i.min > 0 ? i.min : i.qty);
+const isLow = (i) => tracked(i) && i.stock <= minOf(i);
+const lowIngs = () => state.ingredients.filter(isLow);
+const r3 = (n) => Math.round(n * 1000) / 1000;
+const qtyTxt = (i, q) => nf.format(r3(q)) + ' ' + i.unit;
 const prodUnits = (pid) => state.productions.filter((x) => x.pid === pid).reduce((a, x) => a + x.units, 0);
 const prodCost = (pid) => state.productions.filter((x) => x.pid === pid).reduce((a, x) => a + x.cost, 0);
 const soldOf = (pid) => state.sales.filter((s) => s.pid === pid).reduce((a, s) => a + s.qty, 0);
@@ -333,7 +350,8 @@ function confirmDelete(id, label, action) {
 
 function render() {
   $('tabs').replaceChildren(...TABS.map(([k, label]) =>
-    el('button', { class: 'tab', type: 'button', 'aria-current': tab === k ? 'page' : null, onclick: () => go(k) }, label)));
+    el('button', { class: 'tab', type: 'button', 'aria-current': tab === k ? 'page' : null, onclick: () => go(k) }, label,
+      k === 'ingredientes' && loaded && lowIngs().length ? el('span', { class: 'dot', 'aria-label': 'hay ingredientes por acabarse' }) : null)));
   $('gear').setAttribute('aria-current', tab === 'copia' ? 'page' : 'false');
   $('fab').setAttribute('aria-current', tab === 'recetas' ? 'page' : 'false');
   const v = $('view');
@@ -577,7 +595,7 @@ function productionForm() {
       if (!i) return;
       const q = el('input', { type: 'text', inputmode: 'decimal', value: l.qty, 'aria-label': 'Cantidad de ' + i.name });
       q.addEventListener('input', () => { l.qty = q.value; updateSummary(); });
-      lines.append(el('label', null, i.name, el('div', { class: 'lineq' }, q, el('span', { class: 'unit' }, i.unit))));
+      lines.append(el('label', null, i.name + (tracked(i) ? ' (quedan ' + qtyTxt(i, i.stock) + ')' : ''), el('div', { class: 'lineq' }, q, el('span', { class: 'unit' }, i.unit))));
       return;
     }
     const isel = el('select', { 'aria-label': 'Ingrediente' }, el('option', { value: '' }, 'Elige un ingrediente'),
@@ -612,7 +630,17 @@ function productionForm() {
     });
     const c = used.reduce((a, l) => a + l.qty * l.unitCost, 0) + num(draft.extra);
     if (c <= 0) { notice('Agrega al menos un ingrediente con su cantidad.'); return; }
-    state.productions.push({ id: uid(), date: draft.date, pid: p.id, name: p.name, units: n, extra: num(draft.extra), lines: used, cost: c, t: Date.now() });
+    // Descontar del stock de ingredientes (solo los que ya tienen cantidad anotada).
+    const taken = [], short = [];
+    used.forEach((l) => {
+      const i = ingById(l.iid);
+      if (!tracked(i)) return;
+      if (l.qty > i.stock + 1e-9) short.push(i.name);
+      taken.push({ iid: i.id, qty: r3(Math.min(i.stock, l.qty)) });
+      i.stock = r3(Math.max(0, i.stock - l.qty));
+    });
+    state.productions.push({ id: uid(), date: draft.date, pid: p.id, name: p.name, units: n, extra: num(draft.extra), lines: used, taken, cost: c, t: Date.now() });
+    const lowNow = used.map((l) => ingById(l.iid)).filter(isLow).map((i) => i.name);
     // ¿Ofrecer guardar en la receta? Si no tenía receta, o si cambió alguna cantidad.
     const newLines = used.map((l) => ({ iid: l.iid, qty: l.qty }));
     const old = recipeOf(p.id);
@@ -621,7 +649,9 @@ function productionForm() {
     const keepDate = draft.date;
     draft = newDraft(); draft.date = keepDate;
     persist();
-    notice('Producción guardada: ' + n + ' × ' + p.name + ' (' + gs(c / n) + ' c/u). Stock de ' + p.name + ': ' + availOf(p.id));
+    notice('Producción guardada: ' + n + ' × ' + p.name + ' (' + gs(c / n) + ' c/u).'
+      + (short.length ? ' Ojo: no alcanzaba ' + short.join(', ') + ', quedó en 0. Revisa la cantidad en Ingredientes.' : '')
+      + (lowNow.length && !short.length ? ' Se está acabando: ' + lowNow.join(', ') + '.' : ''));
     window.scrollTo(0, 0);
   } },
     el('div', { class: 'two' },
@@ -649,7 +679,7 @@ function productionHistory() {
     const total = items.reduce((a, x) => a + x.units, 0);
     out.append(el('div', { class: 'group' },
       el('div', { class: 'group-title' }, longDay(k) + ' · ' + total + (total === 1 ? ' unidad' : ' unidades')),
-      ...items.map((x) => el('details', { class: 'prod' },
+      ...items.map((x) => el('details', { class: 'prod', open: armedId === 'x' + x.id },
         el('summary', null, el('b', null, x.units + ' × ' + x.name + (x.kind === 'inicial' ? ' (stock inicial)' : '')), el('span', { class: 'num when' }, x.cost > 0 ? gs(x.cost / x.units) + ' c/u' : 'sin costo')),
         el('div', { class: 'prod-body' },
           x.kind === 'inicial' ? el('p', null, 'Productos que ya tenías hechos antes de usar la app.') : null,
@@ -658,8 +688,9 @@ function productionHistory() {
             x.extra > 0 ? el('li', null, 'Otros gastos · ' + gs(x.extra)) : null),
           el('div', { class: 'row' }, confirmDelete('x' + x.id, 'Eliminar producción', () => {
             if (availOf(x.pid) - x.units < 0) { notice('No se puede eliminar: ya vendiste panetones de esta producción.'); render(); return; }
+            (x.taken || []).forEach((t) => { const i = ingById(t.iid); if (i && tracked(i)) i.stock = r3(i.stock + t.qty); });
             state.productions = state.productions.filter((y) => y.id !== x.id);
-            persist(); notice('Producción eliminada.');
+            persist(); notice('Producción eliminada.' + ((x.taken || []).length ? ' Los ingredientes volvieron al stock.' : ''));
           })))))));
   });
   return out;
@@ -669,8 +700,21 @@ function productionHistory() {
 function viewIngredientes() {
   const list = el('div', { class: 'list' });
   if (!state.ingredients.length) list.append(empty('Todavía no cargaste ingredientes. Agrega el primero aquí abajo, con lo que pagas por el paquete.'));
-  else state.ingredients.forEach((i) => list.append(ingCard(i)));
-  return [banner(), section('Ingredientes', list), fold('addi', 'Agregar ingrediente', !state.ingredients.length, addIngredientForm())];
+  else state.ingredients.slice().sort((a, c) => a.name.localeCompare(c.name, 'es')).forEach((i) => { const c = ingCard(i); c.dataset.name = norm(i.name); list.append(c); });
+  // Buscador: filtra las tarjetas sin volver a dibujar la pantalla, así el teclado no se cierra.
+  const none = el('p', { class: 'hint', hidden: true }, 'No hay ningún ingrediente con ese nombre.');
+  const filter = () => {
+    const q = norm(ingSearch.trim());
+    let shown = 0;
+    list.querySelectorAll('article').forEach((c) => { const ok = !q || c.dataset.name.includes(q); c.hidden = !ok; if (ok) shown++; });
+    none.hidden = shown > 0;
+  };
+  const search = state.ingredients.length > 3 ? el('input', { type: 'search', id: 'ing-search', value: ingSearch, placeholder: '🔍 Buscar ingrediente', 'aria-label': 'Buscar ingrediente', autocomplete: 'off' }) : null;
+  if (search) { search.addEventListener('input', () => { ingSearch = search.value; filter(); }); filter(); }
+  const low = lowIngs();
+  const alerta = low.length ? el('div', { class: 'alert' }, '⚠️ ', b(low.length === 1 ? '1 ingrediente se está por acabar: ' : low.length + ' ingredientes se están por acabar: '), low.map((i) => i.name).join(', ') + '.') : null;
+  const sinContar = state.ingredients.some((i) => !tracked(i)) ? el('p', { class: 'hint' }, 'Toca ', b('Corregir cantidad'), ' en los ingredientes que dicen "Sin contar" para anotar cuánto tienes. Desde ahí la app los descuenta sola al producir.') : null;
+  return [banner(), alerta, section('Ingredientes en stock', sinContar, search, none, list), fold('addi', 'Agregar ingrediente', !state.ingredients.length, addIngredientForm())];
 }
 
 function ingCard(i) {
@@ -678,7 +722,10 @@ function ingCard(i) {
     el('div', { class: 'card-top' }, el('div', { style: 'min-width:0' }, el('h3', null, i.name), i.ejemplo ? el('span', { class: 'tag' }, 'Ejemplo') : null)),
     el('dl', { class: 'meta' },
       el('div', null, el('dt', null, 'Paquete'), el('dd', { class: 'num' }, nf.format(i.qty) + ' ' + i.unit + ' a ' + gs(i.price))),
-      el('div', null, el('dt', null, 'Cada ' + i.unit), el('dd', { class: 'num' }, gs2(unitCost(i))))));
+      el('div', null, el('dt', null, 'Cada ' + i.unit), el('dd', { class: 'num' }, gs2(unitCost(i)))),
+      el('div', null, el('dt', null, 'Quedan'), el('dd', { class: 'num' + (tracked(i) && !isLow(i) ? ' ok' : '') }, tracked(i) ? qtyTxt(i, i.stock) : 'Sin contar'))));
+  if (isLow(i)) card.querySelector('.card-top > div').append(el('span', { class: 'low' }, i.stock > 0 ? 'Se está acabando' : 'Se acabó'));
+  if (stockEdit && stockEdit.id === i.id) { card.append(stockForm(i)); return card; }
   if (editingId === i.id) {
     const q = el('input', { type: 'text', inputmode: 'decimal', id: 'ei-qty', value: String(i.qty) });
     const pr = el('input', { type: 'text', inputmode: 'numeric', id: 'ei-price', value: String(i.price) });
@@ -693,7 +740,9 @@ function ingCard(i) {
         el('button', { class: 'btn ghost small', type: 'button', onclick: () => { editingId = null; render(); } }, 'Cancelar')));
   } else {
     card.append(el('div', { class: 'row' },
-      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { editingId = i.id; armedId = null; render(); } }, 'Cambiar precio'),
+      el('button', { class: 'btn small', type: 'button', onclick: () => { stockEdit = { id: i.id, mode: 'compra' }; editingId = null; armedId = null; render(); } }, 'Anotar compra'),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { stockEdit = { id: i.id, mode: 'contar' }; editingId = null; armedId = null; render(); } }, 'Corregir cantidad'),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { editingId = i.id; stockEdit = null; armedId = null; render(); } }, 'Cambiar precio'),
       confirmDelete('i' + i.id, 'Eliminar', () => {
         state.ingredients = state.ingredients.filter((x) => x.id !== i.id);
         persist(); notice('Ingrediente eliminado.');
@@ -702,24 +751,60 @@ function ingCard(i) {
   return card;
 }
 
+function stockForm(i) {
+  const cancel = el('button', { class: 'btn ghost small', type: 'button', onclick: () => { stockEdit = null; render(); } }, 'Cancelar');
+  if (stockEdit.mode === 'compra') {
+    const n = el('input', { type: 'text', inputmode: 'numeric', id: 'sc-n', value: '1' });
+    const pr = el('input', { type: 'text', inputmode: 'numeric', id: 'sc-price', value: String(i.price) });
+    return el('div', { class: 'stockform' },
+      el('div', { class: 'two' },
+        el('label', { for: 'sc-n' }, 'Paquetes de ' + qtyTxt(i, i.qty), n),
+        el('label', { for: 'sc-price' }, 'Precio por paquete (Gs.)', pr)),
+      !tracked(i) ? el('p', { class: 'hint' }, 'Si ya tenías algo de este ingrediente, mejor usa "Corregir cantidad" y pon el total.') : null,
+      el('div', { class: 'row' },
+        el('button', { class: 'btn small', type: 'button', onclick: () => {
+          const k = num(n.value);
+          if (!(k > 0)) { notice('Escribe cuántos paquetes compraste.'); return; }
+          if (num(pr.value) > 0) i.price = num(pr.value);
+          i.stock = r3((tracked(i) ? i.stock : 0) + k * i.qty);
+          stockEdit = null; persist(); notice('Compra anotada. Ahora quedan ' + qtyTxt(i, i.stock) + ' de ' + i.name + '.');
+        } }, 'Guardar compra'), cancel));
+  }
+  const q = el('input', { type: 'text', inputmode: 'decimal', id: 'sc-q', value: tracked(i) ? String(r3(i.stock)).replace('.', ',') : '' , placeholder: 'Ej.: 2,5' });
+  const m = el('input', { type: 'text', inputmode: 'decimal', id: 'sc-min', value: String(r3(minOf(i))).replace('.', ',') });
+  return el('div', { class: 'stockform' },
+    el('div', { class: 'two' },
+      el('label', { for: 'sc-q' }, '¿Cuánto tienes ahora? (' + i.unit + ')', q),
+      el('label', { for: 'sc-min' }, 'Avisarme cuando queden (' + i.unit + ')', m)),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn small', type: 'button', onclick: () => {
+        if (q.value.trim() === '' || num(q.value) < 0) { notice('Escribe cuánto tienes ahora (puede ser 0).'); return; }
+        i.stock = r3(num(q.value));
+        if (num(m.value) > 0) i.min = num(m.value);
+        stockEdit = null; persist(); notice('Listo: quedan ' + qtyTxt(i, i.stock) + ' de ' + i.name + '.');
+      } }, 'Guardar'), cancel));
+}
+
 function addIngredientForm() {
   const name = el('input', { id: 'ni-name', type: 'text', placeholder: 'Ej.: Harina', maxlength: '60' });
   const qty = el('input', { id: 'ni-qty', type: 'text', inputmode: 'decimal', placeholder: 'Ej.: 1' });
   const unit = el('select', { id: 'ni-unit' }, UNITS.map(([v, l]) => el('option', { value: v }, l)));
   const price = el('input', { id: 'ni-price', type: 'text', inputmode: 'numeric', placeholder: 'Ej.: 8000' });
+  const have = el('input', { id: 'ni-have', type: 'text', inputmode: 'decimal', placeholder: 'Si lo dejas vacío, cuento 1 paquete' });
   return el('form', { onsubmit: (e) => {
     e.preventDefault();
     const n = name.value.trim();
     if (!n) { notice('Escribe el nombre del ingrediente.'); return; }
     if (num(qty.value) <= 0) { notice('Escribe cuánto trae el paquete.'); return; }
     if (num(price.value) <= 0) { notice('Escribe cuánto pagaste por el paquete.'); return; }
-    state.ingredients.push({ id: uid(), name: n, qty: num(qty.value), unit: unit.value, price: num(price.value) });
+    state.ingredients.push({ id: uid(), name: n, qty: num(qty.value), unit: unit.value, price: num(price.value), stock: have.value.trim() === '' ? num(qty.value) : r3(num(have.value)) });
     persist();
     notice('Ingrediente guardado: ' + n);
   } },
     el('label', { for: 'ni-name' }, 'Nombre', name),
     el('div', { class: 'two' }, el('label', { for: 'ni-qty' }, 'Cuánto trae el paquete', qty), el('label', { for: 'ni-unit' }, 'Medida', unit)),
     el('label', { for: 'ni-price' }, 'Precio del paquete (Gs.)', price),
+    el('label', { for: 'ni-have' }, '¿Cuánto tienes ahora en total? (en la misma medida)', have),
     el('p', { class: 'hint' }, 'Ejemplo: 1 kg de harina a 8.000 Gs. Después, al registrar una producción, pones cuántos kg usaste.'),
     el('button', { class: 'btn', type: 'submit' }, 'Guardar ingrediente'));
 }
