@@ -299,8 +299,43 @@ function persist() {
         else notice('No se pudo guardar. Revisa la conexión e intenta de nuevo.');
       });
   } else {
+    try { autoSnapshot(localStorage.getItem(LS)); } catch (e) { /* sin copia automática */ }
     try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) { /* sin almacenamiento */ }
   }
+}
+
+/* Copias automáticas: el primer cambio de cada día guarda cómo estaban los datos antes (máximo 7 días). */
+const LS_SNAP = 'control-panetones-copias';
+const LS_LAST = 'control-panetones-ultima-copia';
+const LS_SINCE = 'control-panetones-aviso-desde';
+const LS_SNOOZE = 'control-panetones-aviso-pausa';
+const DAY_MS = 86400000;
+function snapshots() { try { const l = JSON.parse(localStorage.getItem(LS_SNAP) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+function autoSnapshot(prev) {
+  if (!prev || prev === 'null') return;
+  const list = snapshots();
+  const today = dayKey(new Date());
+  if (list.some((x) => x.day === today)) return;
+  list.unshift({ day: today, t: Date.now(), data: prev });
+  localStorage.setItem(LS_SNAP, JSON.stringify(list.slice(0, 7)));
+}
+const lsNum = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { /* sin almacenamiento */ } };
+function markBackup() { lsSet(LS_LAST, Date.now()); }
+function hasData() { return state.ingredients.length + state.products.length + state.productions.length + state.sales.length > 0; }
+/* Recordatorio: si pasaron 7 días sin guardar una copia fuera del teléfono. */
+function backupReminder() {
+  if (docRef || tab === 'copia' || !loaded || !hasData()) return null;
+  if (!lsNum(LS_SINCE)) lsSet(LS_SINCE, Date.now());
+  const last = lsNum(LS_LAST);
+  const ref = last || lsNum(LS_SINCE);
+  if (Date.now() - ref < 7 * DAY_MS || lsNum(LS_SNOOZE) > Date.now()) return null;
+  const dias = Math.floor((Date.now() - ref) / DAY_MS);
+  return el('div', { class: 'suggest' },
+    el('span', null, '💾 ', last ? 'Hace ' + dias + ' días que no guardas una copia de seguridad.' : 'Todavía no guardaste una copia de seguridad fuera del teléfono.'),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn small', type: 'button', onclick: () => { shareBackup(); } }, 'Compartir copia'),
+      el('button', { class: 'btn ghost small', type: 'button', onclick: () => { lsSet(LS_SNOOZE, Date.now() + 2 * DAY_MS); render(); } }, 'Ahora no')));
 }
 
 /* Piezas de interfaz */
@@ -358,7 +393,7 @@ function render() {
   if (!loaded) { v.replaceChildren(empty('Cargando…')); return; }
   sumEl = null;
   const views = { productos: viewProductos, produccion: viewProduccion, ingredientes: viewIngredientes, balance: viewBalance, copia: viewCopia, recetas: viewRecetas };
-  v.replaceChildren(...(views[tab] || viewProductos)().filter(Boolean));
+  v.replaceChildren(...[backupReminder()].concat((views[tab] || viewProductos)()).filter(Boolean));
 }
 
 /* ---------- Panetones: stock, precio sugerido y ventas ---------- */
@@ -1007,12 +1042,14 @@ function downloadBackup() {
   const a = el('a', { href: URL.createObjectURL(f), download: f.name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  markBackup();
+  render();
   notice('Copia descargada: ' + f.name);
 }
 async function shareBackup() {
   const f = backupFile();
   try {
-    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); return; }
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); markBackup(); render(); notice('Copia compartida. Guárdala en tu WhatsApp, Drive o correo.'); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   downloadBackup();
 }
@@ -1052,7 +1089,22 @@ function viewCopia() {
         }),
         el('button', { class: 'btn ghost small', type: 'button', onclick: () => { pendingImport = null; render(); } }, 'Cancelar')));
   }
-  return [section('Copia de seguridad', exp), section('Recuperar una copia', imp)];
+  const last = lsNum(LS_LAST);
+  exp.append(el('p', { class: 'when' }, last ? 'Tu última copia: ' + longDay(dayKey(new Date(last))) + '.' : 'Todavía no guardaste ninguna copia.'));
+  const snaps = snapshots();
+  const auto = el('div', { class: 'card' },
+    el('p', { class: 'hint' }, 'La app guarda sola cómo estaban tus datos al empezar cada día que la usas (los últimos 7). Sirve si te equivocaste o algo salió mal. Ojo: se guardan en este teléfono, así que igual guarda una copia afuera de vez en cuando.'),
+    snaps.length
+      ? el('div', { class: 'rows' }, ...snaps.map((x) => {
+        let d = null; try { d = JSON.parse(x.data); } catch (e) { d = null; }
+        const cnt = (k) => (d && Array.isArray(d[k]) ? d[k].length : 0);
+        return el('div', { class: 'rowitem' },
+          el('div', null, el('div', { class: 'what', style: 'text-transform:capitalize' }, longDay(x.day)),
+            el('div', { class: 'when' }, cnt('ingredients') + ' ingredientes · ' + cnt('products') + ' productos · ' + cnt('sales') + ' ventas')),
+          d ? confirmDelete('snap' + x.day, 'Volver a esta', () => { applyData(d); persist(); notice('Listo: tus datos volvieron a como estaban ese día.'); }) : null);
+      }))
+      : el('p', { class: 'when' }, 'Todavía no hay copias automáticas. Aparecen cuando empiezas a cargar o cambiar datos cada día.'));
+  return [section('Copia de seguridad', exp), section('Copias automáticas', auto), section('Recuperar una copia', imp)];
 }
 
 function applyData(d) {
