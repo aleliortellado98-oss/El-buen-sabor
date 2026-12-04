@@ -156,6 +156,8 @@ input, select { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 1
 .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .line select { grid-column: 1 / -1; }
 .lineq { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.unitsel { width: auto; min-width: 86px; flex: none; padding: 0 8px; }
+.conv { font-size: .8rem; color: var(--muted); font-weight: 600; margin-top: -4px; }
 .unit { color: var(--muted); font-size: .9rem; white-space: nowrap; font-weight: 600; }
 
 details.prod { border-top: 2px dotted var(--line); }
@@ -301,6 +303,27 @@ function notice(msg) {
 const ingById = (id) => state.ingredients.find((i) => i.id === id);
 const unitCost = (i) => (i.qty > 0 ? i.price / i.qty : 0);
 // Stock de ingredientes: i.stock (cuánto queda, en la misma medida del paquete) e i.min (avisar cuando quede eso o menos).
+/* Medidas que se pueden mezclar con la del ingrediente. El factor pasa a la medida del ingrediente.
+   El stock, el precio y lo guardado siguen siempre en la medida del ingrediente. */
+const CONV = {
+  kg: [['kg', 1], ['g', 0.001]], g: [['g', 1], ['kg', 1000]],
+  l: [['l', 1], ['ml', 0.001]], ml: [['ml', 1], ['l', 1000]],
+  unid: [['unid', 1], ['docena', 12], ['maple', 30]],
+};
+const UNIT_TXT = { l: 'litros', unid: 'unid' };
+const altUnits = (i) => (i && CONV[i.unit]) || (i ? [[i.unit, 1]] : []);
+const factor = (i, u) => { const f = altUnits(i).find((x) => x[0] === u); return f ? f[1] : 1; };
+const toBase = (i, q, u) => q * factor(i, u || i.unit);
+/* La medida chica del ingrediente, para mostrar "2,5 kg (2.500 g)" y el precio cada 100. */
+const SMALL = { kg: ['g', 1000], l: ['ml', 1000] };
+function unitSelect(i, cur, onChange, label) {
+  const alts = altUnits(i);
+  if (alts.length < 2) return el('span', { class: 'unit' }, i ? i.unit : '');
+  const sel = el('select', { class: 'unitsel', 'aria-label': label || 'Medida' }, alts.map(([u]) => el('option', { value: u }, UNIT_TXT[u] || u)));
+  sel.value = cur || i.unit;
+  sel.addEventListener('change', () => onChange(sel.value));
+  return sel;
+}
 const tracked = (i) => typeof i.stock === 'number';
 const minOf = (i) => (i.min > 0 ? i.min : i.qty);
 const isLow = (i) => tracked(i) && i.stock <= minOf(i);
@@ -729,7 +752,7 @@ function discard(p, q, reason) {
 /* ---------- Producción por día ---------- */
 function draftCost() {
   let t = 0;
-  for (const l of draft.lines) { const i = ingById(l.iid); if (i) t += num(l.qty) * unitCost(i); }
+  for (const l of draft.lines) { const i = ingById(l.iid); if (i) t += toBase(i, num(l.qty), l.u) * unitCost(i); }
   return t + num(draft.extra);
 }
 function updateSummary() {
@@ -830,17 +853,21 @@ function productionForm() {
       const i = ingById(l.iid);
       if (!i) return;
       const q = el('input', { type: 'text', inputmode: 'decimal', value: l.qty, 'aria-label': 'Cantidad de ' + i.name });
-      q.addEventListener('input', () => { l.qty = q.value; updateSummary(); });
-      lines.append(el('label', null, i.name + (tracked(i) ? ' (quedan ' + qtyTxt(i, i.stock) + ')' : ''), el('div', { class: 'lineq' }, q, el('span', { class: 'unit' }, i.unit))));
+      const conv = el('div', { class: 'conv' });
+      const showConv = () => { conv.textContent = (l.u && l.u !== i.unit && num(l.qty) > 0) ? '= ' + qtyTxt(i, toBase(i, num(l.qty), l.u)) : ''; };
+      q.addEventListener('input', () => { l.qty = q.value; showConv(); updateSummary(); });
+      const us = unitSelect(i, l.u, (u) => { l.u = u; showConv(); updateSummary(); }, 'Medida de ' + i.name);
+      showConv();
+      lines.append(el('label', null, i.name + (tracked(i) ? ' (quedan ' + qtyTxt(i, i.stock) + ')' : ''), el('div', { class: 'lineq' }, q, us)), conv);
       return;
     }
     const isel = el('select', { 'aria-label': 'Ingrediente' }, el('option', { value: '' }, 'Elige un ingrediente'),
       state.ingredients.map((i) => el('option', { value: i.id }, i.name + ' (' + i.unit + ')')));
     isel.value = l.iid;
     const ing = ingById(l.iid);
-    const unitSpan = el('span', { class: 'unit' }, ing ? ing.unit : '');
     const q = el('input', { type: 'text', inputmode: 'decimal', value: l.qty, placeholder: 'Cantidad usada', 'aria-label': 'Cantidad usada' });
-    isel.addEventListener('change', () => { l.iid = isel.value; const i2 = ingById(l.iid); unitSpan.textContent = i2 ? i2.unit : ''; updateSummary(); });
+    const unitSpan = ing ? unitSelect(ing, l.u, (u) => { l.u = u; updateSummary(); }) : el('span', { class: 'unit' }, '');
+    isel.addEventListener('change', () => { l.iid = isel.value; l.u = ''; render(); });
     q.addEventListener('input', () => { l.qty = q.value; updateSummary(); });
     lines.append(el('div', { class: 'line' }, isel,
       el('div', { class: 'lineq' }, q, unitSpan),
@@ -862,7 +889,9 @@ function productionForm() {
     if (!(n > 0)) { notice('Escribe cuántas unidades salieron.'); return; }
     const used = draft.lines.filter((l) => ingById(l.iid) && num(l.qty) > 0).map((l) => {
       const i = ingById(l.iid);
-      return { iid: i.id, name: i.name, unit: i.unit, qty: num(l.qty), unitCost: unitCost(i) };
+      const u = { iid: i.id, name: i.name, unit: i.unit, qty: r3(toBase(i, num(l.qty), l.u)), unitCost: unitCost(i) };
+      if (l.u && l.u !== i.unit) u.u = l.u; // la medida que eligió, para la receta
+      return u;
     });
     const c = used.reduce((a, l) => a + l.qty * l.unitCost, 0) + num(draft.extra);
     if (c <= 0) { notice('Agrega al menos un ingrediente con su cantidad.'); return; }
@@ -882,9 +911,9 @@ function productionForm() {
     state.productions.push(prod);
     const lowNow = used.map((l) => ingById(l.iid)).filter(isLow).map((i) => i.name);
     // ¿Ofrecer guardar en la receta? Si no tenía receta, o si cambió alguna cantidad.
-    const newLines = used.map((l) => ({ iid: l.iid, qty: l.qty }));
+    const newLines = used.map((l) => (l.u ? { iid: l.iid, qty: l.qty, u: l.u } : { iid: l.iid, qty: l.qty }));
     const old = recipeOf(p.id);
-    const changed = !old || old.lines.length !== newLines.length || old.lines.some((l, k) => l.iid !== newLines[k].iid || l.qty !== newLines[k].qty);
+    const changed = !old || old.lines.length !== newLines.length || old.lines.some((l, k) => l.iid !== newLines[k].iid || Math.abs(l.qty - newLines[k].qty) > 1e-6);
     recipeOffer = changed && newLines.length ? { pid: p.id, lines: newLines, isNew: !old } : null;
     const keepDate = draft.date;
     draft = newDraft(); draft.date = keepDate;
@@ -968,7 +997,9 @@ function ingCard(i) {
     el('dl', { class: 'meta' },
       el('div', null, el('dt', null, 'Paquete'), el('dd', { class: 'num' }, nf.format(i.qty) + ' ' + i.unit + ' a ' + gs(i.price))),
       el('div', null, el('dt', null, 'Cada ' + i.unit), el('dd', { class: 'num' }, gs2(unitCost(i)))),
-      el('div', null, el('dt', null, 'Quedan'), el('dd', { class: 'num' + (tracked(i) && !isLow(i) ? ' ok' : '') }, tracked(i) ? qtyTxt(i, i.stock) : 'Sin contar'))));
+      el('div', null, el('dt', null, 'Quedan'), el('dd', { class: 'num' + (tracked(i) && !isLow(i) ? ' ok' : '') }, tracked(i) ? qtyTxt(i, i.stock) : 'Sin contar',
+        tracked(i) && SMALL[i.unit] && i.stock > 0 ? el('span', { class: 'when', style: 'display:block;font-weight:600' }, '(' + nf.format(r3(i.stock * SMALL[i.unit][1])) + ' ' + SMALL[i.unit][0] + ')') : null)),
+      SMALL[i.unit] ? el('div', null, el('dt', null, 'Cada 100 ' + SMALL[i.unit][0]), el('dd', { class: 'num' }, gs2(Math.round(unitCost(i) * 100 / SMALL[i.unit][1])))) : null));
   if (isLow(i)) card.querySelector('.card-top > div').append(el('span', { class: 'low' }, i.stock > 0 ? 'Se está acabando' : 'Se acabó'));
   if (stockEdit && stockEdit.id === i.id) { card.append(stockForm(i)); return card; }
   if (editingId === i.id) {
@@ -999,32 +1030,40 @@ function ingCard(i) {
 function stockForm(i) {
   const cancel = el('button', { class: 'btn ghost small', type: 'button', onclick: () => { stockEdit = null; render(); } }, 'Cancelar');
   if (stockEdit.mode === 'compra') {
-    const n = el('input', { type: 'text', inputmode: 'numeric', id: 'sc-n', value: '1' });
+    const n = el('input', { type: 'text', inputmode: 'decimal', id: 'sc-n', value: '1' });
     const pr = el('input', { type: 'text', inputmode: 'numeric', id: 'sc-price', value: String(i.price) });
+    // Medida de la compra: paquetes (como siempre) o cualquier medida compatible.
+    const PK = '__paq';
+    const how = el('select', { id: 'sc-how', class: 'unitsel', 'aria-label': 'Medida de la compra' },
+      el('option', { value: PK }, 'paquetes de ' + qtyTxt(i, i.qty)), altUnits(i).map(([u]) => el('option', { value: u }, UNIT_TXT[u] || u)));
+    const prLbl = el('label', { for: 'sc-price' }, 'Precio por paquete (Gs.)', pr);
+    how.addEventListener('change', () => { prLbl.hidden = how.value !== PK; });
     return el('div', { class: 'stockform' },
-      el('div', { class: 'two' },
-        el('label', { for: 'sc-n' }, 'Paquetes de ' + qtyTxt(i, i.qty), n),
-        el('label', { for: 'sc-price' }, 'Precio por paquete (Gs.)', pr)),
+      el('label', { for: 'sc-n' }, '¿Cuánto compraste?', el('div', { class: 'lineq' }, n, how)),
+      prLbl,
       !tracked(i) ? el('p', { class: 'hint' }, 'Si ya tenías algo de este ingrediente, mejor usa "Corregir cantidad" y pon el total.') : null,
       el('div', { class: 'row' },
         el('button', { class: 'btn small', type: 'button', onclick: () => {
           const k = num(n.value);
-          if (!(k > 0)) { notice('Escribe cuántos paquetes compraste.'); return; }
-          if (num(pr.value) > 0) i.price = num(pr.value);
-          i.stock = r3((tracked(i) ? i.stock : 0) + k * i.qty);
+          if (!(k > 0)) { notice('Escribe cuánto compraste.'); return; }
+          const add = how.value === PK ? k * i.qty : toBase(i, k, how.value);
+          if (how.value === PK && num(pr.value) > 0) i.price = num(pr.value);
+          i.stock = r3((tracked(i) ? i.stock : 0) + add);
           stockEdit = null; persist(); notice('Compra anotada. Ahora quedan ' + qtyTxt(i, i.stock) + ' de ' + i.name + '.');
         } }, 'Guardar compra'), cancel));
   }
   const q = el('input', { type: 'text', inputmode: 'decimal', id: 'sc-q', value: tracked(i) ? String(r3(i.stock)).replace('.', ',') : '' , placeholder: 'Ej.: 2,5' });
+  let qu = i.unit;
+  const qsel = unitSelect(i, qu, (u) => { qu = u; }, 'Medida');
   const m = el('input', { type: 'text', inputmode: 'decimal', id: 'sc-min', value: String(r3(minOf(i))).replace('.', ',') });
   return el('div', { class: 'stockform' },
     el('div', { class: 'two' },
-      el('label', { for: 'sc-q' }, '¿Cuánto tienes ahora? (' + i.unit + ')', q),
+      el('label', { for: 'sc-q' }, '¿Cuánto tienes ahora?', el('div', { class: 'lineq' }, q, qsel)),
       el('label', { for: 'sc-min' }, 'Avisarme cuando queden (' + i.unit + ')', m)),
     el('div', { class: 'row' },
       el('button', { class: 'btn small', type: 'button', onclick: () => {
         if (q.value.trim() === '' || num(q.value) < 0) { notice('Escribe cuánto tienes ahora (puede ser 0).'); return; }
-        i.stock = r3(num(q.value));
+        i.stock = r3(toBase(i, num(q.value), qu));
         if (num(m.value) > 0) i.min = num(m.value);
         stockEdit = null; persist(); notice('Listo: quedan ' + qtyTxt(i, i.stock) + ' de ' + i.name + '.');
       } }, 'Guardar'), cancel));
@@ -1396,7 +1435,7 @@ function loadRecipe() {
   const was = draft.fromRecipe;
   draft.fromRecipe = !!r;
   if (r) {
-    draft.lines = r.lines.map((l) => ({ iid: l.iid, qty: String(l.qty).replace('.', ',') }));
+    draft.lines = r.lines.map((l) => { const i = ingById(l.iid); const u = l.u || i.unit; return { iid: l.iid, u, qty: String(r3(l.qty / factor(i, u))).replace('.', ',') }; });
     if (r.units) draft.units = String(r.units);
   } else if (was) { draft.lines = [{ iid: '', qty: '' }]; draft.units = ''; }
 }
@@ -1440,11 +1479,11 @@ function recipeCard(p) {
   }
   const c = recipeCost(r);
   card.append(
-    el('ul', { style: 'margin:0;padding-left:18px' }, r.lines.map((l) => { const i = ingById(l.iid); return el('li', null, nf.format(l.qty) + ' ' + i.unit + ' de ' + i.name); })),
+    el('ul', { style: 'margin:0;padding-left:18px' }, r.lines.map((l) => { const i = ingById(l.iid); const u = l.u || i.unit; return el('li', null, nf.format(r3(l.qty / factor(i, u))) + ' ' + (UNIT_TXT[u] && u !== 'unid' ? UNIT_TXT[u] : u) + ' de ' + i.name); })),
     el('p', { class: 'hint' }, 'Con los precios de hoy cuesta ', b(gs(c)), r.units > 0 ? [' y salen ', b(String(r.units)), ' unidades (', b(gs(c / r.units)), ' c/u).'] : '.'),
     el('div', { class: 'row' },
       el('button', { class: 'btn ghost small', type: 'button', onclick: () => {
-        recipeEdit = { pid: p.id, lines: r.lines.map((l) => ({ iid: l.iid, qty: String(l.qty).replace('.', ',') })), units: r.units ? String(r.units) : '' }; armedId = null; render();
+        recipeEdit = { pid: p.id, lines: r.lines.map((l) => { const i = ingById(l.iid); const u = l.u || i.unit; return { iid: l.iid, u, qty: String(r3(l.qty / factor(i, u))).replace('.', ',') }; }), units: r.units ? String(r.units) : '' }; armedId = null; render();
       } }, 'Editar receta'),
       confirmDelete('r' + p.id, 'Borrar receta', () => { delete p.recipe; persist(); notice('Receta borrada.'); })));
   return card;
@@ -1458,9 +1497,9 @@ function recipeEditor(p) {
       state.ingredients.map((i) => el('option', { value: i.id }, i.name + ' (' + i.unit + ')')));
     isel.value = l.iid;
     const ing = ingById(l.iid);
-    const unitSpan = el('span', { class: 'unit' }, ing ? ing.unit : '');
+    const unitSpan = ing ? unitSelect(ing, l.u, (u) => { l.u = u; }) : el('span', { class: 'unit' }, '');
     const q = el('input', { type: 'text', inputmode: 'decimal', value: l.qty, placeholder: 'Cantidad', 'aria-label': 'Cantidad' });
-    isel.addEventListener('change', () => { l.iid = isel.value; const i2 = ingById(l.iid); unitSpan.textContent = i2 ? i2.unit : ''; });
+    isel.addEventListener('change', () => { l.iid = isel.value; l.u = ''; render(); });
     q.addEventListener('input', () => { l.qty = q.value; });
     lines.append(el('div', { class: 'line' }, isel, el('div', { class: 'lineq' }, q, unitSpan),
       el('button', { class: 'btn ghost small', type: 'button', onclick: () => { ed.lines.splice(idx, 1); if (!ed.lines.length) ed.lines.push({ iid: '', qty: '' }); render(); } }, 'Quitar')));
@@ -1474,7 +1513,10 @@ function recipeEditor(p) {
     el('label', { for: 'r-units' }, '¿Cuántas unidades salen más o menos?', units),
     el('div', { class: 'row' },
       el('button', { class: 'btn small', type: 'button', onclick: () => {
-        const ls = ed.lines.filter((l) => ingById(l.iid) && num(l.qty) > 0).map((l) => ({ iid: l.iid, qty: num(l.qty) }));
+        const ls = ed.lines.filter((l) => ingById(l.iid) && num(l.qty) > 0).map((l) => {
+          const i = ingById(l.iid); const o = { iid: l.iid, qty: r3(toBase(i, num(l.qty), l.u)) };
+          if (l.u && l.u !== i.unit) o.u = l.u; return o;
+        });
         if (!ls.length) { notice('Agrega al menos un ingrediente con su cantidad.'); return; }
         p.recipe = { lines: ls, units: Math.floor(num(ed.units)) || 0 };
         recipeEdit = null; persist(); notice('Receta guardada: ' + p.name);
